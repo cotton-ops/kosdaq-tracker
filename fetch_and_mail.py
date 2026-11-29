@@ -510,22 +510,33 @@ def collect_all_sectors() -> dict[str, Any]:
             if it.get("latest_trade_date"):
                 latest_trade_dates.append(it["latest_trade_date"])
 
-        consecutive_5d = [
+        consecutive_5d_raw = [
             it for it in items if it["consecutive_days"] >= MIN_CONSECUTIVE_DAYS
         ]
-        consecutive_5d.sort(
-            key=lambda x: (x["is_double_buy_streak"], x["consecutive_days"], x["streak_net_buy_eok"]),
+        consecutive_5d_raw.sort(
+            key=lambda x: (x["streak_net_buy_eok"], x["consecutive_days"], x["streak_net_buy_vol"]),
             reverse=True,
         )
+        consecutive_5d = [
+            {**it, "rank": idx} for idx, it in enumerate(consecutive_5d_raw, start=1)
+        ]
 
         # 최근 5거래일 누적 순매수 상위 종목 (연속 순매수 종목이 없거나 참고용)
         positive_5d = [it for it in items if it["recent_5d_net_buy_eok"] > 0]
-        positive_5d.sort(key=lambda x: x["recent_5d_net_buy_eok"], reverse=True)
-        top_5d = positive_5d[:FALLBACK_TOP_N]
-        if not top_5d:
-            top_5d = sorted(items, key=lambda x: x["recent_5d_net_buy_eok"], reverse=True)[
-                :FALLBACK_TOP_N
-            ]
+        positive_5d.sort(
+            key=lambda x: (x["recent_5d_net_buy_eok"], x["recent_5d_net_buy_vol"]),
+            reverse=True,
+        )
+        top_5d_raw = positive_5d[:FALLBACK_TOP_N]
+        if not top_5d_raw:
+            top_5d_raw = sorted(
+                items,
+                key=lambda x: (x["recent_5d_net_buy_eok"], x["recent_5d_net_buy_vol"]),
+                reverse=True,
+            )[:FALLBACK_TOP_N]
+        top_5d = [
+            {**it, "rank": idx} for idx, it in enumerate(top_5d_raw, start=1)
+        ]
 
         double_buy_cnt = sum(1 for it in consecutive_5d if it["is_double_buy_streak"])
         total_streak_count += len(consecutive_5d)
@@ -600,6 +611,28 @@ def fmt_vol(val: int) -> str:
     return f"{sign}{val:,}주"
 
 
+def fmt_rank_html(rank: int) -> str:
+    if rank == 1:
+        return (
+            '<span style="display:inline-block;padding:3px 8px;border-radius:999px;'
+            'font-size:11px;font-weight:800;background:#fef08a;color:#854d0e;'
+            'border:1px solid #facc15;">1위</span>'
+        )
+    if rank == 2:
+        return (
+            '<span style="display:inline-block;padding:3px 8px;border-radius:999px;'
+            'font-size:11px;font-weight:800;background:#e2e8f0;color:#334155;'
+            'border:1px solid #cbd5e1;">2위</span>'
+        )
+    if rank == 3:
+        return (
+            '<span style="display:inline-block;padding:3px 8px;border-radius:999px;'
+            'font-size:11px;font-weight:800;background:#fed7aa;color:#9a3412;'
+            'border:1px solid #fdba74;">3위</span>'
+        )
+    return f'<span style="font-weight:600;color:#475569;">{rank}위</span>'
+
+
 def fmt_frgn_days_html(days: int) -> str:
     if days > 0:
         return f'<strong style="color:#dc2626;">+{days}일 순매수</strong>'
@@ -650,6 +683,7 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
 
         rows_html: list[str] = []
         for idx, row in enumerate(display_rows):
+            rank_num = int(row.get("rank") or (idx + 1))
             is_double = row["is_double_buy_5d"] if is_fallback else row["is_double_buy_streak"]
             status_lbl = row["supply_status_5d"] if is_fallback else row["supply_status_streak"]
             bg = "#fff7f7" if is_double else ("#ffffff" if idx % 2 == 0 else "#f8fafc")
@@ -676,6 +710,7 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
             rows_html.append(
                 f"""
                 <tr style="background:{bg};">
+                  <td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{fmt_rank_html(rank_num)}</td>
                   <td style="padding:10px 10px;border-bottom:1px solid #e2e8f0;font-weight:600;color:#0f172a;white-space:nowrap;">
                     <a href="{naver_url}" style="color:#0f172a;text-decoration:none;">{row['name']}</a>
                     <span style="color:#64748b;font-weight:400;font-size:11px;">({row['code']})</span>
@@ -716,6 +751,7 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
               <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #cbd5e1;font-size:12.5px;">
                 <thead>
                   <tr style="background:#1e293b;color:#f8fafc;">
+                    <th style="padding:10px 8px;text-align:center;">순위</th>
                     <th style="padding:10px 10px;text-align:left;">종목명(코드)</th>
                     <th style="padding:10px 10px;text-align:right;">현재가</th>
                     <th style="padding:10px 10px;text-align:right;">목표주가(괴리율%)</th>

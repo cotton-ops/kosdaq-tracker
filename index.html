@@ -351,6 +351,69 @@
       padding: 13px 14px;
       border-bottom: 1px solid var(--border);
       white-space: nowrap;
+      user-select: none;
+    }
+
+    thead th.sortable {
+      cursor: pointer;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+
+    thead th.sortable:hover {
+      color: var(--text);
+      background: #162036;
+    }
+
+    thead th.sortable.sort-active {
+      color: #60a5fa;
+    }
+
+    .sort-icon {
+      display: inline-block;
+      margin-left: 4px;
+      font-size: 10px;
+      opacity: 0.5;
+    }
+
+    thead th.sortable.sort-active .sort-icon {
+      opacity: 1;
+      color: #60a5fa;
+    }
+
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 40px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .rank-1 {
+      background: rgba(250, 204, 21, 0.2);
+      color: #fde047;
+      border: 1px solid rgba(250, 204, 21, 0.55);
+      box-shadow: 0 0 10px rgba(250, 204, 21, 0.18);
+    }
+
+    .rank-2 {
+      background: rgba(203, 213, 225, 0.18);
+      color: #e2e8f0;
+      border: 1px solid rgba(203, 213, 225, 0.45);
+    }
+
+    .rank-3 {
+      background: rgba(251, 146, 60, 0.2);
+      color: #fdba74;
+      border: 1px solid rgba(251, 146, 60, 0.5);
+    }
+
+    .rank-other {
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 13px;
     }
 
     tbody td {
@@ -561,18 +624,19 @@
         <table>
           <thead>
             <tr>
+              <th class="th-center" style="width:68px;">순위</th>
               <th class="th-left">종목명(코드)</th>
-              <th class="th-right">현재가</th>
-              <th class="th-right">목표주가(괴리율%)</th>
-              <th class="th-center">기관 연속 매수</th>
-              <th class="th-right" id="colInstCum">기관 누적 (금액/수량)</th>
-              <th class="th-center">외국인 연속 매수</th>
-              <th class="th-right" id="colFrgnCum">외국인 누적 (금액/수량)</th>
+              <th class="th-right sortable" data-sort="current_price">현재가<span class="sort-icon">↕</span></th>
+              <th class="th-right sortable" data-sort="upside_pct">목표주가(괴리율%)<span class="sort-icon">↕</span></th>
+              <th class="th-center sortable" data-sort="consecutive_days">기관 연속 매수<span class="sort-icon">↕</span></th>
+              <th class="th-right sortable sort-active" data-sort="inst_amt"><span id="colInstCum">기관 누적 (금액/수량)</span><span class="sort-icon">▼</span></th>
+              <th class="th-center sortable" data-sort="frgn_consecutive_days">외국인 연속 매수<span class="sort-icon">↕</span></th>
+              <th class="th-right sortable" data-sort="frgn_amt"><span id="colFrgnCum">외국인 누적 (금액/수량)</span><span class="sort-icon">↕</span></th>
               <th class="th-center">수급 상태</th>
             </tr>
           </thead>
           <tbody id="tableBody">
-            <tr><td colspan="8" class="empty-state">데이터를 불러오는 중입니다...</td></tr>
+            <tr><td colspan="9" class="empty-state">데이터를 불러오는 중입니다...</td></tr>
           </tbody>
         </table>
       </div>
@@ -598,6 +662,57 @@
     let activeSector = null;
     let viewMode = "consecutive"; // "consecutive" | "top5"
     let doubleOnly = false;
+    let sortKey = "inst_amt";     // 기본 정렬: 기관 누적 순매수 금액
+    let sortDir = "desc";         // 내림차순
+
+    const SORT_LABELS = {
+      current_price: "현재가",
+      upside_pct: "괴리율(%)",
+      consecutive_days: "기관 연속 매수일수",
+      inst_amt: "기관 누적 순매수 금액",
+      frgn_consecutive_days: "외국인 연속 매수일수",
+      frgn_amt: "외국인 누적 순매수 금액",
+    };
+
+    function renderRankBadge(rank) {
+      if (rank === 1) return `<span class="rank-badge rank-1">1위</span>`;
+      if (rank === 2) return `<span class="rank-badge rank-2">2위</span>`;
+      if (rank === 3) return `<span class="rank-badge rank-3">3위</span>`;
+      return `<span class="rank-other">${rank}위</span>`;
+    }
+
+    function getSortValue(row, key, isFallback) {
+      switch (key) {
+        case "inst_amt":
+          return isFallback ? (row.recent_5d_net_buy_eok ?? null) : (row.streak_net_buy_eok ?? null);
+        case "frgn_amt":
+          return isFallback ? (row.frgn_recent_5d_net_buy_eok ?? null) : (row.frgn_streak_net_buy_eok ?? null);
+        case "consecutive_days":
+          return row.consecutive_days ?? null;
+        case "frgn_consecutive_days":
+          return row.frgn_consecutive_days ?? null;
+        case "upside_pct":
+          return row.upside_pct ?? null;
+        case "current_price":
+          return row.current_price ?? null;
+        default:
+          return null;
+      }
+    }
+
+    function updateSortHeaders() {
+      document.querySelectorAll("thead th.sortable").forEach((th) => {
+        const key = th.dataset.sort;
+        const icon = th.querySelector(".sort-icon");
+        if (key === sortKey) {
+          th.classList.add("sort-active");
+          icon.textContent = sortDir === "desc" ? "▼" : "▲";
+        } else {
+          th.classList.remove("sort-active");
+          icon.textContent = "↕";
+        }
+      });
+    }
 
     function fmtNum(n) {
       if (n === null || n === undefined) return "-";
@@ -688,7 +803,7 @@
         const dbCnt = sec.double_buy_count || 0;
         const topStock = sec.consecutive_stocks[0] || sec.top_5d_stocks[0];
         const subText = cnt > 0
-          ? `대표: ${topStock.name} (${topStock.consecutive_days}일${topStock.is_double_buy_streak ? " · 🔥쌍끌이" : ""})`
+          ? `1위: ${topStock.name} (${fmtEok(topStock.streak_net_buy_eok)})`
           : (topStock ? `5일 누적 1위: ${topStock.name} (${fmtEok(topStock.recent_5d_net_buy_eok)})` : "데이터 없음");
         return `
           <div class="kpi-card ${isSelected ? "active-kpi" : ""}" data-sector="${secName}">
@@ -770,28 +885,47 @@
         rows = rows.filter((r) => (isFallback ? r.is_double_buy_5d : r.is_double_buy_streak));
       }
 
+      // 선택된 컬럼 기준 정렬 (기본: 기관 누적 순매수 금액 내림차순, null 값은 항상 하단)
+      rows = [...rows].sort((a, b) => {
+        const va = getSortValue(a, sortKey, isFallback);
+        const vb = getSortValue(b, sortKey, isFallback);
+        if (va === null && vb === null) return 0;
+        if (va === null) return 1;
+        if (vb === null) return -1;
+        if (va !== vb) {
+          return sortDir === "desc" ? vb - va : va - vb;
+        }
+        const aFallback = getSortValue(a, "inst_amt", isFallback) ?? -Infinity;
+        const bFallback = getSortValue(b, "inst_amt", isFallback) ?? -Infinity;
+        return bFallback - aFallback;
+      });
+
       document.getElementById("modeConsecutive").classList.toggle("active", viewMode === "consecutive");
       document.getElementById("modeTop5").classList.toggle("active", viewMode === "top5");
       document.getElementById("doubleOnlyBtn").classList.toggle("active", doubleOnly);
+      updateSortHeaders();
 
       const periodText = isFallback ? "최근 5일" : "연속기간";
       colInstCum.textContent = `기관 누적 (${periodText})`;
       colFrgnCum.textContent = `외국인 누적 (${periodText})`;
 
+      const sortLabel = `${SORT_LABELS[sortKey] || "기관 누적 순매수 금액"} ${sortDir === "desc" ? "높은 순" : "낮은 순"}`;
+
       if (!isFallback) {
         titleEl.textContent = `[${activeSector}] 기관 5거래일+ 연속 순매수 종목 (${rows.length}건${doubleOnly ? " · 쌍끌이 필터" : ""})`;
-        captionEl.textContent = "쌍끌이 우선 · 기관 연속 일수 내림차순 · 외국인 수급은 기관 연속기간과 동일 구간 집계";
+        captionEl.textContent = `현재 정렬: ${sortLabel} · 컬럼 헤더 클릭으로 재정렬 가능`;
       } else {
         titleEl.textContent = `[${activeSector}] 최근 5거래일 기관 누적 순매수 상위 종목 (${rows.length}건${doubleOnly ? " · 쌍끌이 필터" : ""})`;
-        captionEl.textContent = "최근 5거래일 기관·외국인 누적 순매수 금액 및 수량 동시 비교";
+        captionEl.textContent = `현재 정렬: ${sortLabel} · 컬럼 헤더 클릭으로 재정렬 가능`;
       }
 
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="empty-state">${doubleOnly ? "현재 조건에 해당하는 쌍끌이 매수 종목이 없습니다." : "표시할 종목 데이터가 없습니다."}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="empty-state">${doubleOnly ? "현재 조건에 해당하는 쌍끌이 매수 종목이 없습니다." : "표시할 종목 데이터가 없습니다."}</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = rows.map((row) => {
+      tbody.innerHTML = rows.map((row, idx) => {
+        const displayRank = idx + 1;
         const instAmt = isFallback ? row.recent_5d_net_buy_eok : row.streak_net_buy_eok;
         const instVol = isFallback ? row.recent_5d_net_buy_vol : row.streak_net_buy_vol;
         const frgnAmt = isFallback ? (row.frgn_recent_5d_net_buy_eok ?? 0) : (row.frgn_streak_net_buy_eok ?? 0);
@@ -805,6 +939,7 @@
 
         return `
           <tr class="${isDouble ? "row-double" : ""}">
+            <td class="td-center">${renderRankBadge(displayRank)}</td>
             <td class="td-left">
               <a class="stock-link" href="${naverUrl}" target="_blank" rel="noopener noreferrer">${row.name}</a>
               <span class="stock-code">${row.code}</span>
@@ -839,6 +974,8 @@
     function selectSector(sectorName) {
       activeSector = sectorName;
       viewMode = "consecutive";
+      sortKey = "inst_amt";
+      sortDir = "desc";
       renderKpis();
       renderTabs();
       renderTable();
@@ -866,6 +1003,19 @@
       document.getElementById("doubleOnlyBtn").addEventListener("click", () => {
         doubleOnly = !doubleOnly;
         renderTable();
+      });
+
+      document.querySelectorAll("thead th.sortable").forEach((th) => {
+        th.addEventListener("click", () => {
+          const clickedKey = th.dataset.sort;
+          if (sortKey === clickedKey) {
+            sortDir = sortDir === "desc" ? "asc" : "desc";
+          } else {
+            sortKey = clickedKey;
+            sortDir = "desc";
+          }
+          renderTable();
+        });
       });
 
       renderKpis();
