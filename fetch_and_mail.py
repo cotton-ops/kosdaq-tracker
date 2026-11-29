@@ -1,10 +1,10 @@
 """
-KOSDAQ 4대 섹터(반도체, 로봇, K-뷰티, K-엔터) 기관 연속 순매수 추적 및 자동 리포트 발송기.
+KOSDAQ 7대 섹터(반도체, 반도체 기판, 로봇, K-뷰티, K-엔터, 조선, 바이오) 기관·외국인 수급 추적 및 자동 리포트 발송기.
 
 - pykrx(우선 시도) + 네이버 금융 JSON API + Yahoo Finance(컨센서스 보완)를 활용하여
-  현재가, 증권사 목표주가(컨센서스), 기관 연속 순매수 일수, 누적 순매수 금액(억 원) 및 수량(주)을 수집합니다.
+  현재가, 증권사 목표주가(컨센서스), 기관·외국인 연속 순매수 일수, 누적 순매수 금액(억 원) 및 수량(주)을 수집합니다.
 - 수집 결과를 data.json 및 data.js(file:// 로컬 대시보드 호환용)에 저장합니다.
-- 완료 직후 Gmail(SMTP 587)로 4개 섹터 요약 HTML 리포트를 발송합니다.
+- 완료 직후 Gmail(SMTP 587)로 7개 섹터 요약 HTML 리포트를 발송합니다.
 """
 
 from __future__ import annotations
@@ -53,96 +53,156 @@ HEADERS = {
     "Referer": "https://m.stock.naver.com/",
 }
 
-# 코스닥 4개 핵심 섹터 대표 종목 유니버스 (활성 코스닥 상장 검증 완료)
-SECTORS: dict[str, list[str]] = {
+# 코스닥 7개 핵심 섹터 대표 종목 유니버스 (종목코드 -> 주력 분야 한 줄 요약 태그, 활성 코스닥 상장 검증 완료)
+SECTORS: dict[str, list[tuple[str, str]]] = {
     "반도체": [
-        "058470",  # 리노공업
-        "403870",  # HPSP
-        "039030",  # 이오테크닉스
-        "240810",  # 원익IPS
-        "036930",  # 주성엔지니어링
-        "005290",  # 동진쎄미켐
-        "357780",  # 솔브레인
-        "067310",  # 하나마이크론
-        "089030",  # 테크윙
-        "084370",  # 유진테크
-        "140860",  # 파크시스템스
-        "031980",  # 피에스케이홀딩스
-        "064760",  # 티씨케이
-        "080220",  # 제주반도체
-        "095340",  # ISC
-        "074600",  # 원익QnC
-        "039440",  # 에스티아이
-        "399720",  # 가온칩스
-        "094360",  # 칩스앤미디어
-        "110990",  # 디아이티
-        "319660",  # 피에스케이
-        "089980",  # 상아프론테크
-        "232140",  # 와이씨
-        "166090",  # 하나머티리얼즈
-        "036830",  # 솔브레인홀딩스
+        ("058470", "테스트 소켓·리노핀"),
+        ("403870", "고압 수소 어닐링 장비"),
+        ("039030", "레이저 마커·어닐링 장비"),
+        ("240810", "전공정 증착(CVD/ALD) 장비"),
+        ("036930", "ALD 증착 전공정 장비"),
+        ("005290", "포토레지스트·반도체 소재"),
+        ("357780", "식각액·전해액 핵심 소재"),
+        ("067310", "반도체 패키징·테스트(OSAT)"),
+        ("089030", "HBM 큐브 프로버·핸들러"),
+        ("084370", "LPCVD·플라즈마 전공정 장비"),
+        ("140860", "원자현미경(AFM) 계측장비"),
+        ("031980", "후공정 디스컴·리플로우 장비"),
+        ("064760", "SiC 링 식각 공정 부품"),
+        ("080220", "저전력 메모리 팹리스"),
+        ("095340", "실리콘 러버 테스트 소켓"),
+        ("074600", "쿼츠웨어·세라믹 부품"),
+        ("039440", "CCSS·HBM 리플로우 장비"),
+        ("399720", "AI ASIC 디자인하우스"),
+        ("094360", "비디오·AI NPU IP 설계"),
+        ("110990", "레이저 어닐링·AOI 검사장비"),
+        ("319660", "PR 스트립 전공정 장비"),
+        ("089980", "반도체 웨이퍼 캐리어·소재"),
+        ("232140", "HBM 고속 메모리 테스터"),
+        ("166090", "실리콘·SiC 식각 공정 부품"),
+        ("036830", "반도체 화학소재 지주"),
+    ],
+    "반도체 기판": [
+        ("222800", "메모리·FC-CSP 패키지기판"),
+        ("356860", "DDR5·CXL 메모리 모듈 PCB"),
+        ("051370", "FPCB·디지타이저 기판"),
+        ("066900", "모바일·전장 HDI PCB"),
+        ("323280", "PCB 습식·유리기판 식각장비"),
+        ("161580", "유리기판 TGV 레이저 장비"),
+        ("112290", "유리기판 핵심 소재·PR"),
+        ("089010", "유리기판 TGV 식각·전장"),
+        ("204270", "유리기판 TGV·강화유리"),
+        ("078150", "유리기판 검사·리페어 장비"),
+        ("171010", "유리기판 식각액·반도체 화학"),
+        ("420770", "FC-BGA 기판 광학검사·수리"),
+        ("036710", "반도체 패키지기판 지주"),
+        ("085670", "메탈·FPCB·XR 기판"),
+        ("085910", "PCB 마이크로비트·드릴"),
+        ("033160", "본딩와이어·솔더볼 패키징"),
+        ("077360", "반도체 패키징 솔더볼"),
     ],
     "로봇": [
-        "277810",  # 레인보우로보틱스
-        "108490",  # 로보티즈
-        "058610",  # 에스피지
-        "160190",  # 하이젠알앤엠
-        "348340",  # 뉴로메카
-        "388720",  # 유일로보틱스
-        "056080",  # 유진로봇
-        "117730",  # 티로보틱스
-        "389500",  # 에스비비테크
-        "140670",  # 알에스오토메이션
-        "466100",  # 클로봇
-        "090360",  # 로보스타
-        "090710",  # 휴림로봇
-        "455900",  # 엔젤로보틱스
-        "098460",  # 고영
-        "437730",  # 삼현
-        "270660",  # 에브리봇
-        "391710",  # 코닉오토메이션
+        ("277810", "협동·휴머노이드 로봇"),
+        ("108490", "로봇 액추에이터·자율주행"),
+        ("058610", "정밀 감속기·로봇 구동부품"),
+        ("160190", "로봇용 서보모터·액추에이터"),
+        ("348340", "협동로봇·자동화 플랫폼"),
+        ("388720", "산업용 다관절·협동로봇"),
+        ("056080", "자율주행 물류로봇(AMR)"),
+        ("117730", "진공로봇·자율주행 물류로봇"),
+        ("389500", "하모닉 감속기·로봇 베어링"),
+        ("140670", "로봇 모션제어·스마트팩토리"),
+        ("466100", "지능형 로봇 SW·관제 솔루션"),
+        ("090360", "산업용 제조로봇·자동화"),
+        ("090710", "직교좌표·제조용 로봇"),
+        ("455900", "웨어러블 재활·보행 로봇"),
+        ("098460", "3D 검사장비·뇌수술 로봇"),
+        ("437730", "스마트 액추에이터·모터"),
+        ("270660", "가정용 서비스·물걸레 로봇"),
+        ("391710", "스마트팩토리·로봇 자동화"),
     ],
     "K-뷰티": [
-        "214150",  # 클래시스
-        "257720",  # 실리콘투
-        "214450",  # 파마리서치
-        "145020",  # 휴젤
-        "018290",  # 브이티
-        "439090",  # 마녀공장
-        "352480",  # 씨앤씨인터내셔널
-        "251970",  # 펌텍코리아
-        "114840",  # 아이패밀리에스씨
-        "027050",  # 코리아나
-        "237880",  # 클리오
-        "336570",  # 원텍
-        "200670",  # 휴메딕스
-        "950140",  # 잉글우드랩
-        "086710",  # 선진뷰티사이언스
-        "451250",  # 삐아
-        "241710",  # 코스메카코리아
-        "092730",  # 네오팜
-        "123330",  # 제닉
-        "460870",  # 에스엠씨지
+        ("214150", "슈링크·볼뉴머 미용의료기기"),
+        ("257720", "글로벌 K-뷰티 유통 플랫폼"),
+        ("214450", "리쥬란(PDRN) 재생의학 뷰티"),
+        ("145020", "보툴리눔 톡신·필러 에스테틱"),
+        ("018290", "리들샷 스킨케어 브랜드"),
+        ("439090", "클린뷰티·클렌징 화장품"),
+        ("352480", "글로벌 색조 화장품 ODM"),
+        ("251970", "화장품 용기·프리미엄 패키징"),
+        ("114840", "롬앤(rom&nd) 색조 브랜드"),
+        ("027050", "기초·기능성 화장품 제조"),
+        ("237880", "클리오·페리페라 색조 브랜드"),
+        ("336570", "올리지오 피부미용 의료기기"),
+        ("200670", "히알루론산 필러·에스테틱"),
+        ("950140", "북미향 기초·선케어 ODM"),
+        ("086710", "자외선차단·화장품 원료"),
+        ("451250", "삐아·어바웃톤 색조 화장품"),
+        ("241710", "글로벌 화장품 ODM·OEM"),
+        ("092730", "아토팜·리얼베리어 더마뷰티"),
+        ("123330", "하이드로겔 마스크팩 ODM"),
+        ("460870", "친환경 화장품 유리용기"),
     ],
     "K-엔터": [
-        "035900",  # JYP Ent.
-        "041510",  # 에스엠
-        "122870",  # 와이지엔터테인먼트
-        "376300",  # 디어유
-        "253450",  # 스튜디오드래곤
-        "035760",  # CJ ENM
-        "182360",  # 큐브엔터
-        "173940",  # 에프엔씨엔터
-        "361570",  # 알비더블유
-        "473980",  # 노머스
-        "032800",  # 판타지오
-        "206560",  # 덱스터
-        "086980",  # 쇼박스
-        "160550",  # NEW
-        "241840",  # 에이스토리
-        "068050",  # 팬엔터테인먼트
-        "054780",  # 키이스트
-        "321820",  # 아티스트컴퍼니
+        ("035900", "글로벌 K-POP 음반·매니지먼트"),
+        ("041510", "K-POP 아티스트·IP 매니지먼트"),
+        ("122870", "글로벌 K-POP 아티스트·공연"),
+        ("376300", "글로벌 팬덤 플랫폼(버블)"),
+        ("253450", "K-드라마 콘텐츠 제작 스튜디오"),
+        ("035760", "방송·OTT·글로벌 콘텐츠"),
+        ("182360", "K-POP 아티스트 매니지먼트"),
+        ("173940", "K-POP 밴드·연기자 엔터"),
+        ("361570", "음원 IP·아티스트 매니지먼트"),
+        ("473980", "글로벌 아티스트 IP·팬덤 커머스"),
+        ("032800", "매니지먼트·드라마 콘텐츠 제작"),
+        ("206560", "VFX·콘텐츠 후반작업 스튜디오"),
+        ("086980", "영화 투자·배급·콘텐츠 IP"),
+        ("160550", "영화·드라마 콘텐츠 제작·배급"),
+        ("241840", "글로벌 OTT 드라마 제작"),
+        ("068050", "드라마·OST 콘텐츠 제작"),
+        ("054780", "드라마 제작·배우 매니지먼트"),
+        ("321820", "콘텐츠 제작·매니지먼트"),
+    ],
+    "조선": [
+        ("014620", "LNG선 피팅·관 이음쇠"),
+        ("023160", "산업·조선용 피팅·관 이음쇠"),
+        ("013030", "계장용 피팅·밸브"),
+        ("033500", "LNG선 초저온 보냉재"),
+        ("086670", "초저온 밸브·계장용 피팅"),
+        ("101930", "선박엔진 부품·제관"),
+        ("073010", "선박엔진 밸브·형단조"),
+        ("092460", "선박용 계측·모니터링"),
+        ("014940", "선박 상부구조물·크레인"),
+        ("0008Z0", "선박 배전반·친환경 기자재"),
+        ("108380", "선박용 조명·배전반·방산"),
+        ("333430", "LNG 재기화·선박 환경장비"),
+        ("103230", "선박엔진 부품·밸브"),
+        ("054540", "선박엔진 구조재·MBS"),
+        ("101000", "선박 크레인·LNG 연료탱크"),
+        ("460930", "선박 블록·독립형 LNG 탱크"),
+        ("382900", "잠수함·선박용 연료전지"),
+        ("136150", "LNG 고압연소식 기화기"),
+    ],
+    "바이오": [
+        ("196170", "피하주사(SC) 제형변경"),
+        ("141080", "ADC 항암 플랫폼"),
+        ("028300", "간암 표적항암 신약"),
+        ("000250", "아일리아 시밀러·경구 GLP-1"),
+        ("087010", "장기지속형 펩타이드·비만"),
+        ("298380", "이중항체·BBB 셔틀 플랫폼"),
+        ("310210", "정밀 표적항암 키나아제"),
+        ("237690", "올리고핵산·mRNA CDMO"),
+        ("145020", "보툴리눔 톡신·필러 바이오"),
+        ("214450", "리쥬란(PDRN) 재생의학"),
+        ("214370", "펩타이드 필러·기능성 바이오"),
+        ("068760", "바이오시밀러·의약품 제조"),
+        ("039200", "렉라자 원개발·면역항암"),
+        ("195940", "케이캡 신약·전문 의약품"),
+        ("347850", "경구용 GLP-1 비만·MASH"),
+        ("082270", "알츠하이머·PSP 펩타이드"),
+        ("086900", "보툴리눔 톡신·필러 바이오"),
+        ("358570", "이중융합 면역항암·알레르기"),
+        ("950160", "골관절염 세포유전자치료제"),
     ],
 }
 
@@ -307,6 +367,7 @@ def fetch_yfinance_target_price(code: str) -> int | None:
 def analyze_stock(
     code: str,
     sector: str,
+    specialty: str,
     use_pykrx: bool,
     pykrx_end_ymd: str | None,
     today_ymd: str,
@@ -436,6 +497,7 @@ def analyze_stock(
             "sector": sector,
             "code": code,
             "name": name,
+            "specialty": specialty,
             "current_price": current_price,
             "change_pct": change_pct,
             "target_price": target_price,
@@ -481,19 +543,20 @@ def collect_all_sectors() -> dict[str, Any]:
     today_ymd = now.strftime("%Y%m%d")
     use_pykrx, pykrx_end_ymd = check_pykrx_available()
 
-    tasks: list[tuple[str, str]] = [
-        (sector, code) for sector, codes in SECTORS.items() for code in codes
+    tasks: list[tuple[str, str, str]] = [
+        (sector, code, specialty)
+        for sector, entries in SECTORS.items()
+        for code, specialty in entries
     ]
-    logger.info("총 %d개 코스닥 종목 데이터 수집 시작...", len(tasks))
+    logger.info("총 %d개 섹터 %d개 코스닥 종목 데이터 수집 시작...", len(SECTORS), len(tasks))
 
     by_sector: dict[str, list[dict[str, Any]]] = {s: [] for s in SECTORS}
-    with ThreadPoolExecutor(max_workers=8) as executor:
+    with ThreadPoolExecutor(max_workers=10) as executor:
         future_map = {
-            executor.submit(analyze_stock, code, sector, use_pykrx, pykrx_end_ymd, today_ymd): (
-                sector,
-                code,
-            )
-            for sector, code in tasks
+            executor.submit(
+                analyze_stock, code, sector, specialty, use_pykrx, pykrx_end_ymd, today_ymd
+            ): (sector, code)
+            for sector, code, specialty in tasks
         }
         for fut in as_completed(future_map):
             res = fut.result()
@@ -502,11 +565,13 @@ def collect_all_sectors() -> dict[str, Any]:
 
     latest_trade_dates: list[str] = []
     sectors_payload: dict[str, Any] = {}
-    total_streak_count = 0
-    total_double_buy_count = 0
+    unique_tracked_codes: set[str] = set()
+    unique_streak_codes: set[str] = set()
+    unique_double_codes: set[str] = set()
 
     for sector_name, items in by_sector.items():
         for it in items:
+            unique_tracked_codes.add(it["code"])
             if it.get("latest_trade_date"):
                 latest_trade_dates.append(it["latest_trade_date"])
 
@@ -539,8 +604,11 @@ def collect_all_sectors() -> dict[str, Any]:
         ]
 
         double_buy_cnt = sum(1 for it in consecutive_5d if it["is_double_buy_streak"])
-        total_streak_count += len(consecutive_5d)
-        total_double_buy_count += double_buy_cnt
+        for it in consecutive_5d:
+            unique_streak_codes.add(it["code"])
+            if it["is_double_buy_streak"]:
+                unique_double_codes.add(it["code"])
+
         sectors_payload[sector_name] = {
             "total_tracked": len(items),
             "consecutive_count": len(consecutive_5d),
@@ -568,9 +636,10 @@ def collect_all_sectors() -> dict[str, Any]:
             "consensus": "네이버 금융 컨센서스 + Yahoo Finance(.KQ)",
         },
         "summary": {
-            "total_tracked": sum(v["total_tracked"] for v in sectors_payload.values()),
-            "total_consecutive_5d": total_streak_count,
-            "total_double_buy": total_double_buy_count,
+            "total_sectors": len(SECTORS),
+            "total_tracked": len(unique_tracked_codes),
+            "total_consecutive_5d": len(unique_streak_codes),
+            "total_double_buy": len(unique_double_codes),
         },
         "sector_order": list(SECTORS.keys()),
         "sectors": sectors_payload,
@@ -706,14 +775,23 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
             frgn_color = "#dc2626" if frgn_amt > 0 else ("#2563eb" if frgn_amt < 0 else "#64748b")
 
             naver_url = f"https://finance.naver.com/item/main.naver?code={row['code']}"
+            specialty_txt = row.get("specialty") or ""
+            specialty_html = (
+                f'<div style="font-size:11px;color:#64748b;font-weight:400;margin-top:2px;">{specialty_txt}</div>'
+                if specialty_txt
+                else ""
+            )
 
             rows_html.append(
                 f"""
                 <tr style="background:{bg};">
                   <td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{fmt_rank_html(rank_num)}</td>
                   <td style="padding:10px 10px;border-bottom:1px solid #e2e8f0;font-weight:600;color:#0f172a;white-space:nowrap;">
-                    <a href="{naver_url}" style="color:#0f172a;text-decoration:none;">{row['name']}</a>
-                    <span style="color:#64748b;font-weight:400;font-size:11px;">({row['code']})</span>
+                    <div>
+                      <a href="{naver_url}" style="color:#0f172a;text-decoration:none;">{row['name']}</a>
+                      <span style="color:#64748b;font-weight:400;font-size:11px;">({row['code']})</span>
+                    </div>
+                    {specialty_html}
                   </td>
                   <td style="padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">{fmt_price(row['current_price'])}</td>
                   <td style="padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">{fmt_target(row['target_price'], row['upside_pct'])}</td>
@@ -777,7 +855,8 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
   <div style="max-width:1040px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">
     <div style="background:linear-gradient(135deg,#0f172a,#1e3a8a);padding:24px 28px;color:#ffffff;">
       <div style="font-size:12px;letter-spacing:0.06em;color:#93c5fd;font-weight:600;">KOSDAQ INSTITUTIONAL &amp; FOREIGN FLOW REPORT</div>
-      <h1 style="margin:6px 0 8px;font-size:22px;line-height:1.3;">코스닥 4대 섹터 기관·외국인 수급 리포트</h1>
+      <h1 style="margin:6px 0 8px;font-size:22px;line-height:1.3;">코스닥 7대 섹터 기관·외국인 수급 리포트</h1>
+      <div style="font-size:12px;color:#93c5fd;margin-bottom:6px;">반도체 · 반도체 기판 · 로봇 · K-뷰티 · K-엔터 · 조선 · 바이오</div>
       <div style="font-size:13px;color:#cbd5e1;">
         기준 거래일: <strong>{trade_date}</strong> &nbsp;|&nbsp;
         기관 5일+ 연속: <strong style="color:#fde047;">총 {total_cnt}종목</strong> &nbsp;|&nbsp;
@@ -835,7 +914,7 @@ def send_gmail_report(payload: dict[str, Any]) -> None:
     msg["To"] = recipient
 
     plain_text = (
-        f"코스닥 4대 섹터(반도체, 로봇, K-뷰티, K-엔터) 기관·외국인 수급 리포트 ({trade_date})\n"
+        f"코스닥 7대 섹터(반도체, 반도체 기판, 로봇, K-뷰티, K-엔터, 조선, 바이오) 기관·외국인 수급 리포트 ({trade_date})\n"
         f"기관 5거래일+ 연속 순매수: 총 {total_cnt}종목 (기관+외국인 쌍끌이 {total_double}종목)\n"
         f"대시보드: {dashboard_url}\n"
         f"업데이트: {payload['updated_at']} KST\n"

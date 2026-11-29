@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>코스닥 4대 섹터 기관·외국인 수급 대시보드</title>
+  <title>코스닥 7대 섹터 기관·외국인 수급 대시보드</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -105,8 +105,8 @@
     /* KPI Summary Grid */
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 14px;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
       margin-bottom: 24px;
     }
 
@@ -177,11 +177,12 @@
     .sector-tabs {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
       background: var(--surface);
       padding: 6px;
       border-radius: 12px;
       border: 1px solid var(--border);
+      max-width: 100%;
     }
 
     .tab-btn {
@@ -190,15 +191,30 @@
       background: transparent;
       color: var(--muted);
       font-family: inherit;
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 700;
-      padding: 10px 18px;
+      padding: 9px 14px;
       border-radius: 9px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
+      white-space: nowrap;
+      flex-shrink: 0;
       transition: all 0.18s ease;
+    }
+
+    @media (max-width: 768px) {
+      .sector-tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        width: 100%;
+      }
+      .sector-tabs::-webkit-scrollbar {
+        display: none;
+      }
     }
 
     .tab-btn:hover {
@@ -467,6 +483,18 @@
       border-radius: 5px;
     }
 
+    .specialty-tag {
+      display: inline-block;
+      margin-top: 4px;
+      font-size: 11px;
+      font-weight: 500;
+      color: #93c5fd;
+      background: rgba(59, 130, 246, 0.1);
+      border: 1px solid rgba(59, 130, 246, 0.22);
+      padding: 1px 7px;
+      border-radius: 6px;
+    }
+
     .up { color: var(--up); }
     .down { color: var(--down); }
     .flat { color: var(--muted); }
@@ -590,8 +618,8 @@
     <header>
       <div>
         <div class="brand-kicker">KOSDAQ Institutional &amp; Foreign Flow Dashboard</div>
-        <h1>코스닥 4대 섹터 기관·외국인 수급 트래커</h1>
-        <div class="subtitle">반도체 · 로봇 · K-뷰티 · K-엔터 | 기관 5거래일+ 연속 순매수 및 기관+외국인 쌍끌이 매수 모니터링</div>
+        <h1>코스닥 7대 섹터 기관·외국인 수급 트래커</h1>
+        <div class="subtitle">반도체 · 반도체 기판 · 로봇 · K-뷰티 · K-엔터 · 조선 · 바이오 | 기관 5거래일+ 연속 순매수 및 기관+외국인 쌍끌이 모니터링</div>
       </div>
       <div class="meta-box">
         <div class="meta-pill double-pill">🔥 쌍끌이<strong id="metaDoubleBuy">-</strong></div>
@@ -937,13 +965,20 @@
         const instStreakLabel = row.consecutive_days > 0 ? `${row.consecutive_days}일 연속` : "0일";
         const naverUrl = `https://finance.naver.com/item/main.naver?code=${row.code}`;
 
+        const specialtyHtml = row.specialty
+          ? `<div><span class="specialty-tag">${row.specialty}</span></div>`
+          : "";
+
         return `
           <tr class="${isDouble ? "row-double" : ""}">
             <td class="td-center">${renderRankBadge(displayRank)}</td>
             <td class="td-left">
-              <a class="stock-link" href="${naverUrl}" target="_blank" rel="noopener noreferrer">${row.name}</a>
-              <span class="stock-code">${row.code}</span>
-              ${renderChangePill(row.change_pct)}
+              <div>
+                <a class="stock-link" href="${naverUrl}" target="_blank" rel="noopener noreferrer">${row.name}</a>
+                <span class="stock-code">${row.code}</span>
+                ${renderChangePill(row.change_pct)}
+              </div>
+              ${specialtyHtml}
             </td>
             <td class="td-right" style="font-weight:700;">${fmtPrice(row.current_price)}</td>
             <td class="td-right">${renderTargetCell(row)}</td>
