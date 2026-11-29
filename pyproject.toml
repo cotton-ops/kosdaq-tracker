@@ -1,0 +1,15 @@
+[project]
+name = "kosdaq-tracker"
+version = "0.1.0"
+description = "KOSDAQ 4-sector institutional consecutive net-buy tracker with dashboard and Gmail alert"
+requires-python = ">=3.11"
+dependencies = [
+    "pykrx",
+    "yfinance",
+    "requests",
+    "beautifulsoup4",
+    "lxml",
+    "python-dotenv",
+    "pandas",
+    "setuptools<81",
+]

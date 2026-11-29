@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>코스닥 4대 섹터 기관 연속 순매수 대시보드</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #263248;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --up: #f43f5e;       /* 한국 증시 상승/순매수: 레드 */
+      --up-soft: rgba(244, 63, 94, 0.14);
+      --down: #38bdf8;     /* 한국 증시 하락/순매도: 블루 */
+      --down-soft: rgba(56, 189, 248, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --ok: #22c55e;
+      --ok-soft: rgba(34, 197, 94, 0.15);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 42%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 28px 20px 56px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #60a5fa;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    h1 {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .meta-box {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .meta-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .meta-pill strong {
+      color: var(--text);
+      margin-left: 6px;
+      font-weight: 700;
+    }
+
+    /* KPI Summary Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+      cursor: pointer;
+    }
+
+    .kpi-card:hover {
+      border-color: #475569;
+      transform: translateY(-1px);
+    }
+
+    .kpi-card.active-kpi {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.35);
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .kpi-value {
+      font-size: 24px;
+      font-weight: 800;
+      margin-top: 8px;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    /* Sector Tabs */
+    .tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .sector-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: var(--surface);
+      padding: 6px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.18s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
+    }
+
+    .tab-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      color: inherit;
+    }
+
+    .tab-btn.active .tab-badge {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .mode-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mode-btn.active {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid #3b4b68;
+    }
+
+    /* Banner */
+    .notice-banner {
+      background: var(--warn-soft);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fcd34d;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 13px;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    .notice-banner.show { display: block; }
+
+    /* Main Panel & Table */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+
+    .panel-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .panel-title {
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-caption {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 780px;
+    }
+
+    thead th {
+      background: #0f172a;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(38, 50, 72, 0.7);
+      font-size: 14px;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+
+    tbody tr:hover {
+      background: rgba(59, 130, 246, 0.06);
+    }
+
+    .th-left, .td-left { text-align: left; }
+    .th-right, .td-right { text-align: right; font-variant-numeric: tabular-nums; }
+    .th-center, .td-center { text-align: center; }
+
+    .stock-link {
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .stock-link:hover {
+      color: #60a5fa;
+      text-decoration: underline;
+    }
+
+    .stock-code {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+      margin-left: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .chg-pill {
+      display: inline-block;
+      margin-left: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    .up { color: var(--up); }
+    .down { color: var(--down); }
+    .flat { color: var(--muted); }
+    .chg-up { background: var(--up-soft); color: var(--up); }
+    .chg-down { background: var(--down-soft); color: var(--down); }
+    .chg-flat { background: rgba(148, 163, 184, 0.14); color: var(--muted); }
+
+    .streak-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .streak-hot {
+      background: var(--up-soft);
+      color: #fb7185;
+      border: 1px solid rgba(244, 63, 94, 0.35);
+    }
+
+    .streak-normal {
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .mini-dots {
+      display: inline-flex;
+      gap: 3px;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .dot-buy { background: var(--up); }
+    .dot-sell { background: var(--down); }
+    .dot-zero { background: #475569; }
+
+    .target-muted { color: var(--muted); font-size: 13px; }
+
+    .empty-state {
+      padding: 42px 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    footer {
+      margin-top: 22px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .error-box {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+      border-radius: 12px;
+      padding: 18px 20px;
+      font-size: 14px;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="brand-kicker">KOSDAQ Institutional Flow Dashboard</div>
+        <h1>코스닥 4대 섹터 기관 연속 순매수 트래커</h1>
+        <div class="subtitle">반도체 · 로봇 · K-뷰티 · K-엔터 | 기관 최근 5거래일 이상 연속 순매수 종목 자동 모니터링</div>
+      </div>
+      <div class="meta-box">
+        <div class="meta-pill">기준 거래일<strong id="metaTradeDate">-</strong></div>
+        <div class="meta-pill">마지막 업데이트<strong id="metaUpdatedAt">-</strong></div>
+      </div>
+    </header>
+
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <div class="tabs-bar">
+      <div class="sector-tabs" id="sectorTabs" role="tablist"></div>
+      <div class="mode-switch">
+        <button class="mode-btn active" id="modeConsecutive" type="button">5일+ 연속 순매수</button>
+        <button class="mode-btn" id="modeTop5" type="button">최근 5일 누적 상위</button>
+      </div>
+    </div>
+
+    <div class="notice-banner" id="noticeBanner"></div>
+
+    <section class="panel" id="mainPanel">
+      <div class="panel-head">
+        <div class="panel-title" id="panelTitle">로딩 중...</div>
+        <div class="panel-caption" id="panelCaption"></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="th-left">종목명(코드)</th>
+              <th class="th-right">현재가</th>
+              <th class="th-right">목표주가(괴리율%)</th>
+              <th class="th-center">기관 연속 매수일수</th>
+              <th class="th-right" id="colAmount">누적 순매수 금액</th>
+              <th class="th-right" id="colVolume">누적 순매수 수량</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr><td colspan="6" class="empty-state">데이터를 불러오는 중입니다...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div id="errorArea"></div>
+
+    <footer>
+      <div id="footerSource">데이터 출처: -</div>
+      <div>
+        고정 대시보드:
+        <a href="https://cotton-ops.github.io/kosdaq-tracker/" style="color:#60a5fa;text-decoration:none;font-weight:600;">https://cotton-ops.github.io/kosdaq-tracker/</a>
+        &nbsp;|&nbsp; 평일 16:00 KST GitHub Actions 자동 갱신
+      </div>
+    </footer>
+  </div>
+
+  <!-- file:/// 로컬 직접 열기 지원용 폴백 데이터 -->
+  <script src="data.js"></script>
+  <script>
+    let appData = null;
+    let activeSector = null;
+    let viewMode = "consecutive"; // "consecutive" | "top5"
+
+    function fmtNum(n) {
+      if (n === null || n === undefined) return "-";
+      return Number(n).toLocaleString("ko-KR");
+    }
+
+    function fmtPrice(n) {
+      return n !== null && n !== undefined ? fmtNum(n) + "원" : "-";
+    }
+
+    function fmtEok(n) {
+      if (n === null || n === undefined) return "-";
+      const sign = n > 0 ? "+" : "";
+      return `${sign}${Number(n).toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}억 원`;
+    }
+
+    function fmtVol(n) {
+      if (n === null || n === undefined) return "-";
+      const sign = n > 0 ? "+" : "";
+      return `${sign}${fmtNum(n)}주`;
+    }
+
+    function renderTargetCell(row) {
+      if (!row.target_price) {
+        return `<span class="target-muted">컨센서스 없음</span>`;
+      }
+      const priceText = fmtPrice(row.target_price);
+      if (row.upside_pct === null || row.upside_pct === undefined) {
+        return priceText;
+      }
+      const sign = row.upside_pct > 0 ? "+" : "";
+      const cls = row.upside_pct > 0 ? "up" : (row.upside_pct < 0 ? "down" : "flat");
+      return `${priceText} <span class="${cls}" style="font-weight:700;">(${sign}${row.upside_pct.toFixed(1)}%)</span>`;
+    }
+
+    function renderChangePill(pct) {
+      if (pct === null || pct === undefined) return "";
+      const sign = pct > 0 ? "+" : "";
+      const cls = pct > 0 ? "chg-up" : (pct < 0 ? "chg-down" : "chg-flat");
+      return `<span class="chg-pill ${cls}">${sign}${pct.toFixed(2)}%</span>`;
+    }
+
+    function renderMiniDots(dailyList) {
+      if (!Array.isArray(dailyList) || dailyList.length === 0) return "";
+      // 오래된 날짜 -> 최신 날짜 순으로 표시
+      const ordered = [...dailyList].reverse();
+      const dots = ordered.map((d) => {
+        const cls = d.vol > 0 ? "dot-buy" : (d.vol < 0 ? "dot-sell" : "dot-zero");
+        const title = `${d.date}: ${d.vol > 0 ? "+" : ""}${fmtNum(d.vol)}주 (${d.val_eok > 0 ? "+" : ""}${d.val_eok.toFixed(1)}억)`;
+        return `<span class="dot ${cls}" title="${title}"></span>`;
+      }).join("");
+      return `<span class="mini-dots" title="최근 5거래일 기관 매매 추이 (좌→우 최신)">${dots}</span>`;
+    }
+
+    function renderKpis() {
+      const grid = document.getElementById("kpiGrid");
+      const order = appData.sector_order || Object.keys(appData.sectors);
+      grid.innerHTML = order.map((secName) => {
+        const sec = appData.sectors[secName];
+        const isSelected = secName === activeSector;
+        const cnt = sec.consecutive_count;
+        const topStock = sec.consecutive_stocks[0] || sec.top_5d_stocks[0];
+        const subText = cnt > 0
+          ? `최장 ${topStock.consecutive_days}일 (${topStock.name})`
+          : (topStock ? `5일 누적 1위: ${topStock.name} (${fmtEok(topStock.recent_5d_net_buy_eok)})` : "데이터 없음");
+        return `
+          <div class="kpi-card ${isSelected ? "active-kpi" : ""}" data-sector="${secName}">
+            <div class="kpi-label">
+              <span>${secName}</span>
+              <span>추적 ${sec.total_tracked}종목</span>
+            </div>
+            <div class="kpi-value">
+              <span class="${cnt > 0 ? "up" : ""}">${cnt}</span>
+              <span class="kpi-sub">종목 (5일+ 연속)</span>
+            </div>
+            <div class="kpi-sub" style="margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${subText}</div>
+          </div>
+        `;
+      }).join("");
+
+      grid.querySelectorAll(".kpi-card").forEach((el) => {
+        el.addEventListener("click", () => {
+          selectSector(el.dataset.sector);
+        });
+      });
+    }
+
+    function renderTabs() {
+      const tabsEl = document.getElementById("sectorTabs");
+      const order = appData.sector_order || Object.keys(appData.sectors);
+      tabsEl.innerHTML = order.map((secName) => {
+        const sec = appData.sectors[secName];
+        const isActive = secName === activeSector;
+        return `
+          <button class="tab-btn ${isActive ? "active" : ""}" type="button" role="tab" aria-selected="${isActive}" data-sector="${secName}">
+            <span>${secName}</span>
+            <span class="tab-badge">${sec.consecutive_count}</span>
+          </button>
+        `;
+      }).join("");
+
+      tabsEl.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectSector(btn.dataset.sector);
+        });
+      });
+    }
+
+    function renderTable() {
+      const sec = appData.sectors[activeSector];
+      const notice = document.getElementById("noticeBanner");
+      const titleEl = document.getElementById("panelTitle");
+      const captionEl = document.getElementById("panelCaption");
+      const colAmt = document.getElementById("colAmount");
+      const colVol = document.getElementById("colVolume");
+      const tbody = document.getElementById("tableBody");
+
+      const consecList = sec.consecutive_stocks || [];
+      const top5List = sec.top_5d_stocks || [];
+
+      let rows = [];
+      let isFallback = false;
+
+      if (viewMode === "consecutive") {
+        if (consecList.length > 0) {
+          rows = consecList;
+          isFallback = false;
+          notice.classList.remove("show");
+        } else {
+          rows = top5List;
+          isFallback = true;
+          notice.textContent = `※ [${activeSector}] 섹터에서 현재 5거래일 이상 연속 순매수 종목이 없어, 최근 5거래일 기관 누적 순매수 상위 종목을 표시합니다.`;
+          notice.classList.add("show");
+        }
+      } else {
+        rows = top5List;
+        isFallback = true;
+        notice.classList.remove("show");
+      }
+
+      document.getElementById("modeConsecutive").classList.toggle("active", viewMode === "consecutive");
+      document.getElementById("modeTop5").classList.toggle("active", viewMode === "top5");
+
+      if (!isFallback) {
+        titleEl.textContent = `[${activeSector}] 기관 5거래일 이상 연속 순매수 종목 (${rows.length}건)`;
+        captionEl.textContent = "연속 순매수 일수 내림차순 · 연속기간 누적 순매수 금액 기준 정렬";
+        colAmt.textContent = "누적 순매수 금액 (연속기간)";
+        colVol.textContent = "누적 순매수 수량 (연속기간)";
+      } else {
+        titleEl.textContent = `[${activeSector}] 최근 5거래일 기관 누적 순매수 상위 종목 (${rows.length}건)`;
+        captionEl.textContent = "최근 5거래일 기관 누적 순매수 금액 기준 상위 종목";
+        colAmt.textContent = "누적 순매수 금액 (최근 5일)";
+        colVol.textContent = "누적 순매수 수량 (최근 5일)";
+      }
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state">표시할 종목 데이터가 없습니다.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map((row) => {
+        const amt = isFallback ? row.recent_5d_net_buy_eok : row.streak_net_buy_eok;
+        const vol = isFallback ? row.recent_5d_net_buy_vol : row.streak_net_buy_vol;
+        const amtCls = amt > 0 ? "up" : (amt < 0 ? "down" : "flat");
+        const streakCls = row.consecutive_days >= 5 ? "streak-hot" : "streak-normal";
+        const streakLabel = row.consecutive_days > 0 ? `${row.consecutive_days}일 연속` : "0일";
+        const naverUrl = `https://finance.naver.com/item/main.naver?code=${row.code}`;
+
+        return `
+          <tr>
+            <td class="td-left">
+              <a class="stock-link" href="${naverUrl}" target="_blank" rel="noopener noreferrer">${row.name}</a>
+              <span class="stock-code">${row.code}</span>
+              ${renderChangePill(row.change_pct)}
+            </td>
+            <td class="td-right" style="font-weight:700;">${fmtPrice(row.current_price)}</td>
+            <td class="td-right">${renderTargetCell(row)}</td>
+            <td class="td-center">
+              <span class="streak-badge ${streakCls}">${streakLabel}</span>
+              ${renderMiniDots(row.recent_5d_daily)}
+            </td>
+            <td class="td-right ${amtCls}" style="font-weight:800;">${fmtEok(amt)}</td>
+            <td class="td-right" style="color:#cbd5e1;">${fmtVol(vol)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function selectSector(sectorName) {
+      activeSector = sectorName;
+      viewMode = "consecutive";
+      renderKpis();
+      renderTabs();
+      renderTable();
+    }
+
+    function initDashboard(data) {
+      appData = data;
+      document.getElementById("metaTradeDate").textContent = data.latest_trade_date || "-";
+      document.getElementById("metaUpdatedAt").textContent = data.updated_at || "-";
+      document.getElementById("footerSource").textContent =
+        `데이터 출처: ${data.data_sources?.flow || "-"} | 컨센서스: ${data.data_sources?.consensus || "-"}`;
+
+      const order = data.sector_order || Object.keys(data.sectors || {});
+      activeSector = order[0];
+
+      document.getElementById("modeConsecutive").addEventListener("click", () => {
+        viewMode = "consecutive";
+        renderTable();
+      });
+      document.getElementById("modeTop5").addEventListener("click", () => {
+        viewMode = "top5";
+        renderTable();
+      });
+
+      renderKpis();
+      renderTabs();
+      renderTable();
+    }
+
+    async function loadData() {
+      // HTTP 서버로 열었을 때는 항상 최신 data.json을 fetch하고,
+      // file:/// 로 직접 열었을 때는 data.js 전역 객체를 사용합니다.
+      if (window.location.protocol.startsWith("http")) {
+        try {
+          const resp = await fetch(`./data.json?t=${Date.now()}`, { cache: "no-store" });
+          if (resp.ok) {
+            const json = await resp.json();
+            initDashboard(json);
+            return;
+          }
+        } catch (err) {
+          console.warn("data.json fetch 실패, data.js 폴백 사용:", err);
+        }
+      }
+
+      if (window.KOSDAQ_TRACKER_DATA) {
+        initDashboard(window.KOSDAQ_TRACKER_DATA);
+        return;
+      }
+
+      document.getElementById("errorArea").innerHTML = `
+        <div class="error-box">
+          데이터 파일(<code>data.json</code> / <code>data.js</code>)을 불러오지 못했습니다.
+          먼저 <code>fetch_and_mail.py</code>를 실행해 데이터를 생성해 주세요.
+        </div>
+      `;
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
