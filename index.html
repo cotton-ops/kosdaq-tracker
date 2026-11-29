@@ -33,7 +33,7 @@
     }
 
     .container {
-      max-width: 1400px;
+      max-width: 1480px;
       margin: 0 auto;
       padding: 28px 20px 56px;
     }
@@ -352,35 +352,35 @@
       overflow-x: auto;
     }
 
-    table {
+    table.main-table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 1080px;
+      min-width: 1220px;
     }
 
-    thead th {
+    table.main-table > thead th {
       background: #0f172a;
       color: var(--muted);
       font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.01em;
-      padding: 13px 14px;
+      padding: 13px 12px;
       border-bottom: 1px solid var(--border);
       white-space: nowrap;
       user-select: none;
     }
 
-    thead th.sortable {
+    table.main-table > thead th.sortable {
       cursor: pointer;
       transition: color 0.15s ease, background 0.15s ease;
     }
 
-    thead th.sortable:hover {
+    table.main-table > thead th.sortable:hover {
       color: var(--text);
       background: #162036;
     }
 
-    thead th.sortable.sort-active {
+    table.main-table > thead th.sortable.sort-active {
       color: #60a5fa;
     }
 
@@ -391,7 +391,7 @@
       opacity: 0.5;
     }
 
-    thead th.sortable.sort-active .sort-icon {
+    table.main-table > thead th.sortable.sort-active .sort-icon {
       opacity: 1;
       color: #60a5fa;
     }
@@ -432,22 +432,253 @@
       font-size: 13px;
     }
 
-    tbody td {
-      padding: 13px 14px;
+    table.main-table > tbody > tr.stock-row > td {
+      padding: 12px 12px;
       border-bottom: 1px solid rgba(38, 50, 72, 0.7);
       font-size: 13.5px;
       vertical-align: middle;
       white-space: nowrap;
     }
 
-    tbody tr:last-child td { border-bottom: none; }
+    table.main-table > tbody > tr.stock-row {
+      cursor: pointer;
+      transition: background 0.14s ease;
+    }
 
-    tbody tr.row-double {
+    table.main-table > tbody > tr.stock-row.row-double {
       background: var(--double-bg);
     }
 
-    tbody tr:hover {
+    table.main-table > tbody > tr.stock-row:hover {
+      background: rgba(59, 130, 246, 0.09);
+    }
+
+    table.main-table > tbody > tr.stock-row.is-expanded {
+      background: rgba(59, 130, 246, 0.12);
+    }
+
+    .row-chevron {
+      display: inline-block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-right: 5px;
+      transition: transform 0.18s ease, color 0.18s ease;
+    }
+
+    tr.stock-row.is-expanded .row-chevron {
+      transform: rotate(90deg);
+      color: #60a5fa;
+    }
+
+    /* 7-Day Trend Cell (Sparkline + Heatmap) */
+    .trend-cell {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      min-width: 128px;
+    }
+
+    .trend-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      width: 126px;
+    }
+
+    .sparkline-svg {
+      display: block;
+      width: 82px;
+      height: 26px;
+      overflow: visible;
+    }
+
+    .trend-pct {
+      font-size: 11.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .heatmap-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      width: 126px;
+    }
+
+    .hm-block {
+      flex: 1;
+      height: 10px;
+      border-radius: 3px;
+      cursor: help;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .hm-block:hover {
+      transform: scaleY(1.35);
+      filter: brightness(1.2);
+    }
+
+    .hm-buy {
+      background: var(--up);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+    }
+
+    .hm-sell {
+      background: var(--down);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+    }
+
+    .hm-zero {
+      background: #475569;
+    }
+
+    /* Floating Rich Tooltip */
+    .trend-tooltip {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+      background: #0f172a;
+      border: 1px solid #3b4b68;
+      border-radius: 10px;
+      padding: 10px 12px;
+      min-width: 185px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    .trend-tooltip.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .tt-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 800;
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+      border-bottom: 1px solid #263248;
+      color: #e2e8f0;
+    }
+
+    .tt-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tt-label { color: var(--muted); }
+    .tt-val { font-weight: 700; }
+
+    /* Accordion Detail Row */
+    tr.accordion-row {
+      display: none;
+      background: #0b1324;
+    }
+
+    tr.accordion-row.open {
+      display: table-row;
+    }
+
+    tr.accordion-row > td.accordion-cell {
+      padding: 0 16px 16px;
+      border-bottom: 1px solid rgba(59, 130, 246, 0.25);
+      white-space: normal;
+    }
+
+    .accordion-box {
+      background: #0f172a;
+      border: 1px solid #263248;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-top: 4px;
+    }
+
+    .accordion-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .accordion-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .accordion-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .acc-chip {
+      background: #162036;
+      border: 1px solid #263248;
+      border-radius: 8px;
+      padding: 3px 9px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    table.detail-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    table.detail-table th {
+      background: #162036;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-bottom: 1px solid #263248;
+      white-space: nowrap;
+    }
+
+    table.detail-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid rgba(38, 50, 72, 0.55);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    table.detail-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    table.detail-table tbody tr.latest-day {
       background: rgba(59, 130, 246, 0.08);
+    }
+
+    .latest-pill {
+      display: inline-block;
+      margin-left: 5px;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(59, 130, 246, 0.22);
+      color: #93c5fd;
     }
 
     .th-left, .td-left { text-align: left; }
@@ -649,12 +880,13 @@
         <div class="panel-caption" id="panelCaption"></div>
       </div>
       <div class="table-wrap">
-        <table>
+        <table class="main-table">
           <thead>
             <tr>
               <th class="th-center" style="width:68px;">순위</th>
               <th class="th-left">종목명(코드)</th>
               <th class="th-right sortable" data-sort="current_price">현재가<span class="sort-icon">↕</span></th>
+              <th class="th-center sortable" data-sort="price_change_7d_pct">최근 7일 추세<span class="sort-icon">↕</span></th>
               <th class="th-right sortable" data-sort="upside_pct">목표주가(괴리율%)<span class="sort-icon">↕</span></th>
               <th class="th-center sortable" data-sort="consecutive_days">기관 연속 매수<span class="sort-icon">↕</span></th>
               <th class="th-right sortable sort-active" data-sort="inst_amt"><span id="colInstCum">기관 누적 (금액/수량)</span><span class="sort-icon">▼</span></th>
@@ -664,13 +896,15 @@
             </tr>
           </thead>
           <tbody id="tableBody">
-            <tr><td colspan="9" class="empty-state">데이터를 불러오는 중입니다...</td></tr>
+            <tr><td colspan="10" class="empty-state">데이터를 불러오는 중입니다...</td></tr>
           </tbody>
         </table>
       </div>
     </section>
 
     <div id="errorArea"></div>
+
+    <div id="trendTooltip" class="trend-tooltip" role="tooltip"></div>
 
     <footer>
       <div id="footerSource">데이터 출처: -</div>
@@ -692,9 +926,11 @@
     let doubleOnly = false;
     let sortKey = "inst_amt";     // 기본 정렬: 기관 누적 순매수 금액
     let sortDir = "desc";         // 내림차순
+    const expandedCodes = new Set();
 
     const SORT_LABELS = {
       current_price: "현재가",
+      price_change_7d_pct: "최근 7일 주가 변동률(%)",
       upside_pct: "괴리율(%)",
       consecutive_days: "기관 연속 매수일수",
       inst_amt: "기관 누적 순매수 금액",
@@ -723,13 +959,15 @@
           return row.upside_pct ?? null;
         case "current_price":
           return row.current_price ?? null;
+        case "price_change_7d_pct":
+          return row.price_change_7d_pct ?? null;
         default:
           return null;
       }
     }
 
     function updateSortHeaders() {
-      document.querySelectorAll("thead th.sortable").forEach((th) => {
+      document.querySelectorAll("table.main-table > thead th.sortable").forEach((th) => {
         const key = th.dataset.sort;
         const icon = th.querySelector(".sort-icon");
         if (key === sortKey) {
@@ -819,6 +1057,253 @@
         return `<span class="status-badge status-double">🔥 쌍끌이</span>`;
       }
       return `<span class="status-badge status-single">${label || "기관 단독"}</span>`;
+    }
+
+    function fmtPctText(pct) {
+      if (pct === null || pct === undefined) return "-";
+      const sign = pct > 0 ? "+" : "";
+      return `${sign}${Number(pct).toFixed(2)}%`;
+    }
+
+    function renderSparklineSvg(dailyTrend, code) {
+      const valid = (dailyTrend || []).filter((d) => d.close_price !== null && d.close_price !== undefined);
+      if (valid.length < 2) {
+        return `<span class="target-muted">-</span>`;
+      }
+      const prices = valid.map((d) => Number(d.close_price));
+      const first = prices[0];
+      const last = prices[prices.length - 1];
+      const stroke = last > first ? "#f43f5e" : (last < first ? "#38bdf8" : "#94a3b8");
+      const fillRgb = last > first ? "244,63,94" : (last < first ? "56,189,248" : "148,163,184");
+
+      const w = 82;
+      const h = 26;
+      const padX = 3;
+      const padY = 4;
+      const minP = Math.min(...prices);
+      const maxP = Math.max(...prices);
+      const span = maxP - minP || 1;
+      const stepX = (w - padX * 2) / (prices.length - 1);
+
+      const pts = prices.map((p, i) => {
+        const x = +(padX + i * stepX).toFixed(1);
+        const y = maxP === minP
+          ? +(h / 2).toFixed(1)
+          : +(padY + (1 - (p - minP) / span) * (h - padY * 2)).toFixed(1);
+        return [x, y];
+      });
+
+      const linePts = pts.map(([x, y]) => `${x},${y}`).join(" ");
+      const areaPts = `${pts[0][0]},${h - 1} ${linePts} ${pts[pts.length - 1][0]},${h - 1}`;
+      const lastPt = pts[pts.length - 1];
+      const gradId = `sg_${code}_${Math.random().toString(36).slice(2, 6)}`;
+
+      return `
+        <svg class="sparkline-svg" viewBox="0 0 ${w} ${h}" aria-label="최근 7거래일 주가 추세">
+          <defs>
+            <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="rgba(${fillRgb},0.32)" />
+              <stop offset="100%" stop-color="rgba(${fillRgb},0.0)" />
+            </linearGradient>
+          </defs>
+          <polygon points="${areaPts}" fill="url(#${gradId})" />
+          <polyline points="${linePts}" fill="none" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="2.6" fill="${stroke}" stroke="#0b1120" stroke-width="1" />
+        </svg>
+      `;
+    }
+
+    function render7dTrendCell(row) {
+      const trend = row.daily_trend || [];
+      if (!trend.length) {
+        return `<span class="target-muted">데이터 없음</span>`;
+      }
+      const pct = row.price_change_7d_pct;
+      const pctSign = pct !== null && pct !== undefined && pct > 0 ? "+" : "";
+      const pctCls = pct !== null && pct !== undefined ? flowColorClass(pct) : "flat";
+      const pctLabel = pct !== null && pct !== undefined ? `${pctSign}${Number(pct).toFixed(1)}%` : "-";
+
+      const blocksHtml = trend.map((d) => {
+        const instEok = Number(d.inst_net_buy_eok ?? 0);
+        const frgnEok = Number(d.frgn_net_buy_eok ?? 0);
+        const instVol = Number(d.inst_vol ?? 0);
+        let cls = "hm-zero";
+        if (instVol > 0 || (instVol === 0 && instEok > 0)) cls = "hm-buy";
+        else if (instVol < 0 || (instVol === 0 && instEok < 0)) cls = "hm-sell";
+
+        const nativeTitle = `${d.date} | 종가 ${fmtPrice(d.close_price)} (${fmtPctText(d.change_pct)}) | 기관 ${fmtEok(instEok)} | 외국인 ${fmtEok(frgnEok)}`;
+        return `<span class="hm-block ${cls}"
+          aria-label="${nativeTitle}"
+          data-date="${d.date}"
+          data-full-date="${d.full_date || d.date}"
+          data-close="${d.close_price ?? ""}"
+          data-chg="${d.change_pct ?? ""}"
+          data-inst="${instEok}"
+          data-frgn="${frgnEok}"
+        ></span>`;
+      }).join("");
+
+      return `
+        <div class="trend-cell">
+          <div class="trend-top">
+            ${renderSparklineSvg(trend, row.code)}
+            <span class="trend-pct ${pctCls}" title="최근 7거래일 시작일 대비 종가 변동률">${pctLabel}</span>
+          </div>
+          <div class="heatmap-bar" aria-label="최근 7거래일 기관 수급 히트맵">
+            ${blocksHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAccordionDetail(row) {
+      const trend = row.daily_trend || [];
+      if (!trend.length) {
+        return `<div class="accordion-box"><div class="target-muted">최근 7거래일 상세 데이터가 없습니다.</div></div>`;
+      }
+      const startDt = trend[0].date;
+      const endDt = trend[trend.length - 1].date;
+      const sumInst = trend.reduce((acc, d) => acc + Number(d.inst_net_buy_eok ?? 0), 0);
+      const sumFrgn = trend.reduce((acc, d) => acc + Number(d.frgn_net_buy_eok ?? 0), 0);
+      const pct7 = row.price_change_7d_pct;
+      const pct7Cls = pct7 !== null && pct7 !== undefined ? flowColorClass(pct7) : "flat";
+      const pct7Txt = pct7 !== null && pct7 !== undefined ? `${pct7 > 0 ? "+" : ""}${Number(pct7).toFixed(2)}%` : "-";
+
+      const detailRowsHtml = trend.map((d, idx) => {
+        const isLatest = idx === trend.length - 1;
+        const chgCls = d.change_pct !== null && d.change_pct !== undefined ? flowColorClass(d.change_pct) : "flat";
+        const instEok = Number(d.inst_net_buy_eok ?? 0);
+        const frgnEok = Number(d.frgn_net_buy_eok ?? 0);
+        return `
+          <tr class="${isLatest ? "latest-day" : ""}">
+            <td class="td-center" style="font-weight:${isLatest ? 800 : 600};">
+              ${d.date}${isLatest ? '<span class="latest-pill">최신</span>' : ""}
+            </td>
+            <td class="td-right" style="font-weight:700;">${fmtPrice(d.close_price)}</td>
+            <td class="td-right ${chgCls}" style="font-weight:700;">${fmtPctText(d.change_pct)}</td>
+            <td class="td-right ${flowColorClass(instEok)}" style="font-weight:700;">${fmtEok(instEok)}</td>
+            <td class="td-right ${flowColorClass(frgnEok)}" style="font-weight:700;">${fmtEok(frgnEok)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      return `
+        <div class="accordion-box">
+          <div class="accordion-header">
+            <div class="accordion-title">
+              <span>📈 ${row.name} (${row.code}) 최근 7거래일 일별 추세</span>
+              <span class="target-muted" style="font-weight:500;">${startDt} ~ ${endDt} (과거 → 최신순)</span>
+            </div>
+            <div class="accordion-summary">
+              <span class="acc-chip">7일 주가: <strong class="${pct7Cls}">${pct7Txt}</strong></span>
+              <span class="acc-chip">7일 기관 합계: <strong class="${flowColorClass(sumInst)}">${fmtEok(sumInst)}</strong></span>
+              <span class="acc-chip">7일 외국인 합계: <strong class="${flowColorClass(sumFrgn)}">${fmtEok(sumFrgn)}</strong></span>
+            </div>
+          </div>
+          <table class="detail-table">
+            <thead>
+              <tr>
+                <th class="th-center">날짜</th>
+                <th class="th-right">종가</th>
+                <th class="th-right">전일대비 등락률</th>
+                <th class="th-right">기관 순매수</th>
+                <th class="th-right">외국인 순매수</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${detailRowsHtml}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function setupTooltipHandlers() {
+      const tooltip = document.getElementById("trendTooltip");
+      const tbody = document.getElementById("tableBody");
+
+      function positionTooltip(e) {
+        const pad = 14;
+        const rect = tooltip.getBoundingClientRect();
+        let left = e.clientX + pad;
+        let top = e.clientY - rect.height - pad;
+        if (left + rect.width > window.innerWidth - 10) {
+          left = e.clientX - rect.width - pad;
+        }
+        if (top < 10) {
+          top = e.clientY + pad;
+        }
+        tooltip.style.left = `${Math.max(8, left)}px`;
+        tooltip.style.top = `${Math.max(8, top)}px`;
+      }
+
+      tbody.addEventListener("mouseover", (e) => {
+        const block = e.target.closest(".hm-block");
+        if (!block) return;
+        const dt = block.dataset.fullDate || block.dataset.date;
+        const closeRaw = block.dataset.close;
+        const chgRaw = block.dataset.chg;
+        const inst = Number(block.dataset.inst || 0);
+        const frgn = Number(block.dataset.frgn || 0);
+        const closeVal = closeRaw !== "" ? Number(closeRaw) : null;
+        const chgVal = chgRaw !== "" ? Number(chgRaw) : null;
+        const chgCls = chgVal !== null ? flowColorClass(chgVal) : "flat";
+
+        tooltip.innerHTML = `
+          <div class="tt-head">
+            <span>${dt}</span>
+            <span class="${chgCls}">${fmtPctText(chgVal)}</span>
+          </div>
+          <div class="tt-row">
+            <span class="tt-label">종가</span>
+            <span class="tt-val">${fmtPrice(closeVal)}</span>
+          </div>
+          <div class="tt-row">
+            <span class="tt-label">기관 순매수</span>
+            <span class="tt-val ${flowColorClass(inst)}">${fmtEok(inst)}</span>
+          </div>
+          <div class="tt-row">
+            <span class="tt-label">외국인 순매수</span>
+            <span class="tt-val ${flowColorClass(frgn)}">${fmtEok(frgn)}</span>
+          </div>
+        `;
+        tooltip.classList.add("visible");
+        positionTooltip(e);
+      });
+
+      tbody.addEventListener("mousemove", (e) => {
+        if (!tooltip.classList.contains("visible")) return;
+        if (!e.target.closest(".hm-block")) {
+          tooltip.classList.remove("visible");
+          return;
+        }
+        positionTooltip(e);
+      });
+
+      tbody.addEventListener("mouseout", (e) => {
+        if (e.target.closest(".hm-block")) {
+          tooltip.classList.remove("visible");
+        }
+      });
+
+      // 행 클릭 시 아코디언 토글 (종목명 외부 링크 클릭은 제외)
+      tbody.addEventListener("click", (e) => {
+        if (e.target.closest("a.stock-link")) return;
+        const stockRow = e.target.closest("tr.stock-row");
+        if (!stockRow) return;
+        const code = stockRow.dataset.code;
+        const detailRow = tbody.querySelector(`tr.accordion-row[data-detail-for="${code}"]`);
+        if (!detailRow) return;
+        const willOpen = !detailRow.classList.contains("open");
+        detailRow.classList.toggle("open", willOpen);
+        stockRow.classList.toggle("is-expanded", willOpen);
+        stockRow.setAttribute("aria-expanded", String(willOpen));
+        if (willOpen) {
+          expandedCodes.add(code);
+        } else {
+          expandedCodes.delete(code);
+        }
+      });
     }
 
     function renderKpis() {
@@ -941,14 +1426,14 @@
 
       if (!isFallback) {
         titleEl.textContent = `[${activeSector}] 기관 5거래일+ 연속 순매수 종목 (${rows.length}건${doubleOnly ? " · 쌍끌이 필터" : ""})`;
-        captionEl.textContent = `현재 정렬: ${sortLabel} · 컬럼 헤더 클릭으로 재정렬 가능`;
+        captionEl.textContent = `현재 정렬: ${sortLabel} · 종목 행 클릭 시 7거래일 상세 표 펼치기`;
       } else {
         titleEl.textContent = `[${activeSector}] 최근 5거래일 기관 누적 순매수 상위 종목 (${rows.length}건${doubleOnly ? " · 쌍끌이 필터" : ""})`;
-        captionEl.textContent = `현재 정렬: ${sortLabel} · 컬럼 헤더 클릭으로 재정렬 가능`;
+        captionEl.textContent = `현재 정렬: ${sortLabel} · 종목 행 클릭 시 7거래일 상세 표 펼치기`;
       }
 
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="9" class="empty-state">${doubleOnly ? "현재 조건에 해당하는 쌍끌이 매수 종목이 없습니다." : "표시할 종목 데이터가 없습니다."}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="empty-state">${doubleOnly ? "현재 조건에 해당하는 쌍끌이 매수 종목이 없습니다." : "표시할 종목 데이터가 없습니다."}</td></tr>`;
         return;
       }
 
@@ -968,10 +1453,13 @@
         const specialtyHtml = row.specialty
           ? `<div><span class="specialty-tag">${row.specialty}</span></div>`
           : "";
+        const isExpanded = expandedCodes.has(row.code);
 
         return `
-          <tr class="${isDouble ? "row-double" : ""}">
-            <td class="td-center">${renderRankBadge(displayRank)}</td>
+          <tr class="stock-row ${isDouble ? "row-double" : ""} ${isExpanded ? "is-expanded" : ""}" data-code="${row.code}" aria-expanded="${isExpanded}">
+            <td class="td-center">
+              <span class="row-chevron" title="클릭하여 7거래일 상세 펼치기">▸</span>${renderRankBadge(displayRank)}
+            </td>
             <td class="td-left">
               <div>
                 <a class="stock-link" href="${naverUrl}" target="_blank" rel="noopener noreferrer">${row.name}</a>
@@ -981,6 +1469,7 @@
               ${specialtyHtml}
             </td>
             <td class="td-right" style="font-weight:700;">${fmtPrice(row.current_price)}</td>
+            <td class="td-center">${render7dTrendCell(row)}</td>
             <td class="td-right">${renderTargetCell(row)}</td>
             <td class="td-center">
               <span class="streak-badge ${instStreakCls}">${instStreakLabel}</span>
@@ -1002,6 +1491,11 @@
               ${renderSupplyStatus(isDouble, statusLabel)}
             </td>
           </tr>
+          <tr class="accordion-row ${isExpanded ? "open" : ""}" data-detail-for="${row.code}">
+            <td colspan="10" class="accordion-cell">
+              ${renderAccordionDetail(row)}
+            </td>
+          </tr>
         `;
       }).join("");
     }
@@ -1011,6 +1505,7 @@
       viewMode = "consecutive";
       sortKey = "inst_amt";
       sortDir = "desc";
+      expandedCodes.clear();
       renderKpis();
       renderTabs();
       renderTable();
@@ -1040,7 +1535,7 @@
         renderTable();
       });
 
-      document.querySelectorAll("thead th.sortable").forEach((th) => {
+      document.querySelectorAll("table.main-table > thead th.sortable").forEach((th) => {
         th.addEventListener("click", () => {
           const clickedKey = th.dataset.sort;
           if (sortKey === clickedKey) {
@@ -1053,6 +1548,7 @@
         });
       });
 
+      setupTooltipHandlers();
       renderKpis();
       renderTabs();
       renderTable();

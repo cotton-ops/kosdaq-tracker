@@ -207,6 +207,7 @@ SECTORS: dict[str, list[tuple[str, str]]] = {
 }
 
 MIN_CONSECUTIVE_DAYS = 5
+TREND_DAYS = 7
 FALLBACK_TOP_N = 5
 KST = datetime.timezone(datetime.timedelta(hours=9))
 DEFAULT_DASHBOARD_URL = "https://cotton-ops.github.io/kosdaq-tracker/"
@@ -262,7 +263,7 @@ def check_pykrx_available() -> tuple[bool, str | None]:
 
 
 def fetch_pykrx_investor_daily(code: str, end_ymd: str) -> list[dict[str, Any]]:
-    """pykrx로 최근 약 25거래일 기관·외국인 순매수 금액/수량 조회 (최신일 우선 정렬)."""
+    """pykrx로 최근 약 25거래일 종가·등락률 및 기관·외국인 순매수 금액/수량 조회 (최신일 우선 정렬)."""
     from pykrx import stock
 
     end_dt = datetime.datetime.strptime(end_ymd, "%Y%m%d").date()
@@ -275,8 +276,16 @@ def fetch_pykrx_investor_daily(code: str, end_ymd: str) -> list[dict[str, Any]]:
     if "기관합계" not in df_val.columns or "기관합계" not in df_vol.columns:
         return []
 
+    df_ohlcv = None
+    try:
+        df_ohlcv = stock.get_market_ohlcv_by_date(start_ymd, end_ymd, code)
+    except Exception:
+        df_ohlcv = None
+
     has_frgn_val = "외국인합계" in df_val.columns
     has_frgn_vol = "외국인합계" in df_vol.columns
+    has_close = df_ohlcv is not None and not df_ohlcv.empty and "종가" in df_ohlcv.columns
+    has_chg = df_ohlcv is not None and not df_ohlcv.empty and "등락률" in df_ohlcv.columns
 
     records: list[dict[str, Any]] = []
     for dt_idx in sorted(df_val.index, reverse=True)[:25]:
@@ -289,6 +298,16 @@ def fetch_pykrx_investor_daily(code: str, end_ymd: str) -> list[dict[str, Any]]:
             if (has_frgn_vol and dt_idx in df_vol.index)
             else 0
         )
+        cp = (
+            int(round(float(df_ohlcv.loc[dt_idx, "종가"])))
+            if (has_close and dt_idx in df_ohlcv.index)
+            else None
+        )
+        chg = (
+            round(float(df_ohlcv.loc[dt_idx, "등락률"]), 2)
+            if (has_chg and dt_idx in df_ohlcv.index)
+            else None
+        )
         records.append(
             {
                 "date": ymd,
@@ -296,13 +315,15 @@ def fetch_pykrx_investor_daily(code: str, end_ymd: str) -> list[dict[str, Any]]:
                 "inst_val_krw": inst_val_krw,
                 "frgn_vol": frgn_vol,
                 "frgn_val_krw": frgn_val_krw,
+                "close_price": cp,
+                "change_pct": chg,
             }
         )
     return records
 
 
 def fetch_naver_investor_daily(session: requests.Session, code: str, bizdate: str) -> list[dict[str, Any]]:
-    """네이버 금융 모바일 JSON API(trend + price)로 최근 25거래일 기관·외국인 순매수 수량·추정금액 조회."""
+    """네이버 금융 모바일 JSON API(trend + price)로 최근 25거래일 종가·등락률 및 기관·외국인 순매수 조회."""
     trend_url = f"https://m.stock.naver.com/api/stock/{code}/trend?pageSize=25&bizdate={bizdate}"
     price_url = f"https://m.stock.naver.com/api/stock/{code}/price?pageSize=25&page=1"
 
@@ -314,6 +335,7 @@ def fetch_naver_investor_daily(session: requests.Session, code: str, bizdate: st
         return []
 
     price_map: dict[str, int] = {}
+    change_map: dict[str, float] = {}
     r_price = session.get(price_url, headers=HEADERS, timeout=10)
     if r_price.status_code == 200:
         for row in r_price.json():
@@ -321,6 +343,15 @@ def fetch_naver_investor_daily(session: requests.Session, code: str, bizdate: st
             cp = parse_number(row.get("closePrice"))
             if dt_raw and cp is not None:
                 price_map[dt_raw] = cp
+            chg = parse_float(row.get("fluctuationsRatio"))
+            if dt_raw and chg is not None:
+                cmp_info = row.get("compareToPreviousPrice") or {}
+                cmp_code = str(cmp_info.get("code", ""))
+                if cmp_code in ("4", "5") and chg > 0:
+                    chg = -chg
+                elif cmp_code == "3":
+                    chg = 0.0
+                change_map[dt_raw] = round(chg, 2)
 
     records: list[dict[str, Any]] = []
     for item in trend_list:
@@ -334,6 +365,7 @@ def fetch_naver_investor_daily(session: requests.Session, code: str, bizdate: st
         cp = parse_number(item.get("closePrice"))
         if cp is None:
             cp = price_map.get(ymd_compact)
+        chg = change_map.get(ymd_compact)
         inst_val_krw = inst_vol * cp if cp is not None else 0
         frgn_val_krw = frgn_vol * cp if cp is not None else 0
         formatted_date = f"{ymd_compact[:4]}-{ymd_compact[4:6]}-{ymd_compact[6:8]}"
@@ -345,6 +377,7 @@ def fetch_naver_investor_daily(session: requests.Session, code: str, bizdate: st
                 "frgn_vol": frgn_vol,
                 "frgn_val_krw": frgn_val_krw,
                 "close_price": cp,
+                "change_pct": chg,
             }
         )
     return records
@@ -491,6 +524,46 @@ def analyze_stock(
             else ("기관 단독" if recent_5d_vol > 0 else "혼조/매도")
         )
 
+        # 8. 최근 7거래일 일별 주가·수급 추세(daily_trend: 과거 -> 최신순) 구성
+        # 전일 종가 대비 등락률이 비어 있는 경우 일별 종가 배열로 자동 보완
+        for idx_r, rec in enumerate(flow_records):
+            if rec.get("change_pct") is None:
+                cp_cur = rec.get("close_price")
+                cp_prev = (
+                    flow_records[idx_r + 1].get("close_price")
+                    if idx_r + 1 < len(flow_records)
+                    else None
+                )
+                if cp_cur is not None and cp_prev is not None and cp_prev > 0:
+                    rec["change_pct"] = round(((cp_cur - cp_prev) / cp_prev) * 100.0, 2)
+                elif idx_r == 0 and change_pct is not None:
+                    rec["change_pct"] = change_pct
+
+        recent_7_chronological = list(reversed(flow_records[:TREND_DAYS]))
+        daily_trend: list[dict[str, Any]] = []
+        for r in recent_7_chronological:
+            full_dt = str(r["date"])
+            mmdd = f"{full_dt[5:7]}/{full_dt[8:10]}" if len(full_dt) >= 10 else full_dt
+            daily_trend.append(
+                {
+                    "date": mmdd,
+                    "full_date": full_dt,
+                    "close_price": r.get("close_price"),
+                    "change_pct": r.get("change_pct"),
+                    "inst_net_buy_eok": round(r["inst_val_krw"] / 1e8, 2),
+                    "frgn_net_buy_eok": round(r["frgn_val_krw"] / 1e8, 2),
+                    "inst_vol": r["inst_vol"],
+                    "frgn_vol": r["frgn_vol"],
+                }
+            )
+
+        trend_closes = [d["close_price"] for d in daily_trend if d.get("close_price") is not None]
+        price_change_7d_pct: float | None = None
+        if len(trend_closes) >= 2 and trend_closes[0] and trend_closes[0] > 0:
+            price_change_7d_pct = round(
+                ((trend_closes[-1] - trend_closes[0]) / trend_closes[0]) * 100.0, 2
+            )
+
         latest_trade_date = flow_records[0]["date"]
 
         return {
@@ -500,6 +573,7 @@ def analyze_stock(
             "specialty": specialty,
             "current_price": current_price,
             "change_pct": change_pct,
+            "price_change_7d_pct": price_change_7d_pct,
             "target_price": target_price,
             "upside_pct": upside_pct,
             "target_source": target_source,
@@ -520,6 +594,7 @@ def analyze_stock(
             "supply_status_5d": supply_status_5d,
             "latest_trade_date": latest_trade_date,
             "flow_source": flow_source,
+            "daily_trend": daily_trend,
             "recent_5d_daily": [
                 {
                     "date": r["date"],
@@ -724,6 +799,43 @@ def fmt_supply_badge_html(is_double: bool, label: str) -> str:
     )
 
 
+def fmt_7d_trend_html(daily_trend: list[dict[str, Any]], price_change_7d_pct: float | None) -> str:
+    """이메일용 최근 7거래일 주가 변동률(%) + 기관 수급 HTML 컬러 블록([■ ■ ■ ■ ■ ■ ■])."""
+    if price_change_7d_pct is None:
+        pct_html = '<span style="color:#64748b;font-size:11px;font-weight:600;">7일 주가 -</span>'
+    else:
+        sign = "+" if price_change_7d_pct > 0 else ""
+        pct_color = "#dc2626" if price_change_7d_pct > 0 else ("#2563eb" if price_change_7d_pct < 0 else "#64748b")
+        pct_html = (
+            f'<span style="color:{pct_color};font-size:11.5px;font-weight:700;">'
+            f"7일 {sign}{price_change_7d_pct:.1f}%</span>"
+        )
+
+    blocks: list[str] = []
+    for d in daily_trend or []:
+        inst_eok = float(d.get("inst_net_buy_eok") or 0.0)
+        inst_vol = int(d.get("inst_vol") or 0)
+        if inst_vol > 0 or (inst_vol == 0 and inst_eok > 0):
+            color = "#dc2626"
+        elif inst_vol < 0 or (inst_vol == 0 and inst_eok < 0):
+            color = "#2563eb"
+        else:
+            color = "#94a3b8"
+        tip = f"{d.get('date', '')} 기관 {inst_eok:+.1f}억"
+        blocks.append(f'<span title="{tip}" style="color:{color};font-size:12px;line-height:1;">■</span>')
+
+    blocks_html = (
+        '<div style="margin-top:3px;font-family:monospace;letter-spacing:1px;">'
+        f'<span style="color:#94a3b8;font-size:11px;">[</span>'
+        f'{" ".join(blocks)}'
+        f'<span style="color:#94a3b8;font-size:11px;">]</span>'
+        "</div>"
+        if blocks
+        else ""
+    )
+    return f'<div style="line-height:1.25;">{pct_html}{blocks_html}</div>'
+
+
 def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
     updated_at = payload["updated_at"]
     trade_date = payload["latest_trade_date"]
@@ -794,6 +906,7 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
                     {specialty_html}
                   </td>
                   <td style="padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">{fmt_price(row['current_price'])}</td>
+                  <td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{fmt_7d_trend_html(row.get('daily_trend', []), row.get('price_change_7d_pct'))}</td>
                   <td style="padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">{fmt_target(row['target_price'], row['upside_pct'])}</td>
                   <td style="padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{days_txt}</td>
                   <td style="padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">
@@ -832,6 +945,7 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
                     <th style="padding:10px 8px;text-align:center;">순위</th>
                     <th style="padding:10px 10px;text-align:left;">종목명(코드)</th>
                     <th style="padding:10px 10px;text-align:right;">현재가</th>
+                    <th style="padding:10px 8px;text-align:center;">최근 7일 추세</th>
                     <th style="padding:10px 10px;text-align:right;">목표주가(괴리율%)</th>
                     <th style="padding:10px 10px;text-align:center;">기관 연속</th>
                     <th style="padding:10px 10px;text-align:right;">기관 누적({period_tag})</th>
@@ -852,7 +966,7 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
 <html lang="ko">
 <head><meta charset="utf-8"></head>
 <body style="margin:0;padding:24px;background:#f1f5f9;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:#0f172a;">
-  <div style="max-width:1040px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">
+  <div style="max-width:1140px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">
     <div style="background:linear-gradient(135deg,#0f172a,#1e3a8a);padding:24px 28px;color:#ffffff;">
       <div style="font-size:12px;letter-spacing:0.06em;color:#93c5fd;font-weight:600;">KOSDAQ INSTITUTIONAL &amp; FOREIGN FLOW REPORT</div>
       <h1 style="margin:6px 0 8px;font-size:22px;line-height:1.3;">코스닥 7대 섹터 기관·외국인 수급 리포트</h1>
@@ -878,6 +992,7 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
 
       <div style="margin-top:20px;padding-top:14px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;line-height:1.6;">
         • 수급 표기 기준: <span style="color:#dc2626;font-weight:600;">빨간색 = 순매수</span> / <span style="color:#2563eb;font-weight:600;">파란색 = 순매도</span> · 🔥 쌍끌이 = 동일 기간 기관과 외국인이 모두 순매수<br>
+        • 최근 7일 추세: 7거래일 주가 변동률(%) 및 과거→최신 7거래일 기관 수급 블록(<span style="color:#dc2626;">■</span> 순매수 / <span style="color:#2563eb;">■</span> 순매도)<br>
         • 데이터 출처: {payload['data_sources']['flow']} / {payload['data_sources']['consensus']}<br>
         • 본 리포트는 투자 참고용 자동 집계 자료이며, 최종 투자 판단의 책임은 본인에게 있습니다.
       </div>
@@ -935,7 +1050,7 @@ def send_gmail_report(payload: dict[str, Any]) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="KOSDAQ 4대 섹터 기관 연속 순매수 추적 및 이메일 발송")
+    parser = argparse.ArgumentParser(description="KOSDAQ 7대 섹터 기관·외국인 수급 추적 및 이메일 발송")
     parser.add_argument("--no-mail", action="store_true", help="이메일 발송 생략 (데이터 갱신만 수행)")
     args = parser.parse_args()
 
