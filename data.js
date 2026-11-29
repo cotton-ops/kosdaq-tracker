@@ -1,5 +1,5 @@
 window.KOSDAQ_TRACKER_DATA = {
-  "updated_at": "2026-11-29 22:39:24",
+  "updated_at": "2026-11-29 22:41:49",
   "latest_trade_date": "2026-11-27",
   "min_consecutive_days": 5,
   "data_sources": {
