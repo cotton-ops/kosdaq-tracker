@@ -1041,9 +1041,9 @@
   <div class="container">
     <header>
       <div>
-        <div class="brand-kicker">KOSDAQ &amp; KOSPI Full-Market Scan · Market Cap TOP 10 Dashboard</div>
-        <h1>코스닥 · 코스피 전 종목 스캔 7대 섹터 수급 트래커</h1>
-        <div class="subtitle">반도체 · 반도체 기판 · 로봇 · K-뷰티 · K-엔터 · 조선 · 바이오 | 전 상장 보통주 스캔 · 기관 5거래일+ 연속 순매수 · 시가총액 상위 1~10위</div>
+        <div class="brand-kicker">KOSDAQ &amp; KOSPI Full-Market Scan · Institutional Flow TOP 10 Dashboard</div>
+        <h1>코스닥 · 코스피 7대 섹터 기관·외국인 수급 트래커</h1>
+        <div class="subtitle">[시총 2,000억 원 이상 · 기관 5거래일 연속 순매수 · 기관 순매수 금액순 (동률 시 시총순) TOP 10] · 반도체 · 반도체 기판 · 로봇 · K-뷰티 · K-엔터 · 조선 · 바이오</div>
       </div>
       <div class="meta-box">
         <div class="meta-pill double-pill"><span id="metaDoubleLabel">🔥 쌍끌이</span><strong id="metaDoubleBuy">-</strong></div>
@@ -1064,7 +1064,7 @@
       <div class="controls-right">
         <button class="double-filter-btn" id="doubleOnlyBtn" type="button">🔥 쌍끌이만 보기</button>
         <div class="mode-switch">
-          <button class="mode-btn active" id="btnResetMcapSort" type="button" title="기본 순위 기준(시가총액 상위 1~10위)으로 정렬 초기화">🏆 시가총액 상위 1~10위</button>
+          <button class="mode-btn active" id="btnResetDefaultSort" type="button" title="기본 순위 기준(기관 순매수 금액순 · 동률 시 시총순)으로 정렬 초기화">🏆 기관 순매수 금액순 TOP 10</button>
         </div>
       </div>
     </div>
@@ -1080,14 +1080,14 @@
         <table class="main-table">
           <thead>
             <tr>
-              <th class="th-center" style="width:68px;">시총순위</th>
+              <th class="th-center" style="width:62px;">순위</th>
               <th class="th-left">종목명(코드)</th>
               <th class="th-right sortable" data-sort="current_price">현재가<span class="sort-icon">↕</span></th>
-              <th class="th-right sortable sort-active" data-sort="market_cap_eok">시총<span class="sort-icon">▼</span><span class="th-sub">억 원</span></th>
+              <th class="th-right sortable" data-sort="market_cap_eok">시총<span class="sort-icon">↕</span><span class="th-sub">2,000억+</span></th>
               <th class="th-center sortable" data-sort="price_change_7d_pct">최근 7일 추세<span class="sort-icon">↕</span></th>
               <th class="th-right sortable" data-sort="upside_pct">목표주가<span class="sort-icon">↕</span><span class="th-sub">괴리율%</span></th>
               <th class="th-center sortable" data-sort="consecutive_days">기관 연속<span class="sort-icon">↕</span></th>
-              <th class="th-right sortable" data-sort="inst_amt"><span id="colInstCum">기관 누적 (연속기간)</span><span class="sort-icon">↕</span></th>
+              <th class="th-right sortable sort-active" data-sort="inst_amt"><span id="colInstCum">기관 누적 (연속기간)</span><span class="sort-icon">▼</span></th>
               <th class="th-right sortable" data-sort="inst_holding_eok" title="KRX는 기관 전체 보유잔고를 비공개하므로 최근 60거래일 기관 누적 순매수 추정 잔고(현재가 평가) 및 시총 대비 비율을 표시합니다. 하단은 최근 20거래일 순매수 추정 평단가 및 현재가 대비 괴리율입니다.">
                 기관 보유<span class="info-tip">i</span><span class="sort-icon">↕</span>
                 <span class="th-sub">60일추정·20일평단</span>
@@ -1116,7 +1116,7 @@
       <div id="footerSource">데이터 출처: -</div>
       <div>
         <span class="up" style="font-weight:700;">■ 순매수</span> / <span class="down" style="font-weight:700;">■ 순매도</span>
-        &nbsp;|&nbsp; 순위 기준 = 기관 5일+ 연속 순매수 종목 중 시가총액 상위 1~10위
+        &nbsp;|&nbsp; 기준 = 시총 2,000억 원 이상 · 기관 5거래일 연속 순매수 · 기관 순매수 금액순 (동률 시 시총순) TOP 10
         &nbsp;|&nbsp; 기관 보유 = 최근 60거래일 누적 순매수 추정 잔고(현재가 평가)
         &nbsp;|&nbsp; 평일 15:28 KST 자동 갱신
         &nbsp;|&nbsp; 고정 대시보드:
@@ -1132,7 +1132,7 @@
     let activeMarket = "KOSDAQ";      // "KOSDAQ" | "KOSPI"
     let activeSector = null;
     let doubleOnly = false;
-    let sortKey = "market_cap_eok";   // 기본 정렬: 시가총액 상위 1~10위
+    let sortKey = "inst_amt";         // 기본 정렬: 1차 기관 누적 순매수 금액순, 2차(동률 시) 시총순
     let sortDir = "desc";             // 내림차순
     const expandedCodes = new Set();
 
@@ -1706,9 +1706,9 @@
       noteEl.innerHTML = `
         <span>현재 시장: <strong>${curM.label || curM.key}</strong></span>
         <span>·</span>
-        <span>전수 스캔 <strong>${fmtNum(scannedCnt)}종목</strong> (5일+ ${fmtNum(passedAllCnt)}종목)</span>
+        <span>시총 2,000억+ <strong>${fmtNum(scannedCnt)}종목</strong> 스캔 (5일+ ${fmtNum(passedAllCnt)}종목)</span>
         <span>·</span>
-        <span>7섹터 시총 TOP10 <strong class="up">${curSum.total_consecutive_5d ?? 0}종목</strong></span>
+        <span>7섹터 TOP10 <strong class="up">${curSum.total_consecutive_5d ?? 0}종목</strong></span>
         <span>·</span>
         <span>평일 15:28 KST 자동 갱신</span>
       `;
@@ -1726,9 +1726,9 @@
         const dbCnt = sec.double_buy_count || 0;
         const topStock = (sec.consecutive_stocks || [])[0];
         const subText = topStock
-          ? `시총 1위: ${topStock.name} (${fmtMarketCap(topStock.market_cap_eok)})`
-          : "5일+ 연속 종목 없음";
-        const rightMeta = totalCnt > cnt ? `전체 ${totalCnt}종목 중 TOP${cnt}` : `시총 상위 TOP${Math.min(10, Math.max(cnt, 1))}`;
+          ? `1위: ${topStock.name} (${fmtEok(topStock.streak_net_buy_eok)})`
+          : "시총 2천억+ · 5일+ 없음";
+        const rightMeta = totalCnt > cnt ? `전체 ${totalCnt}종목 중 TOP${cnt}` : `기관 순매수순 TOP${Math.min(10, Math.max(cnt, 1))}`;
         return `
           <div class="kpi-card ${isSelected ? "active-kpi" : ""}" data-sector="${secName}">
             <div class="kpi-label">
@@ -1737,7 +1737,7 @@
             </div>
             <div class="kpi-value">
               <span class="${cnt > 0 ? "up" : ""}">${cnt}</span>
-              <span class="kpi-sub">종목 (시총 TOP10)</span>
+              <span class="kpi-sub">종목 (TOP10)</span>
               ${dbCnt > 0 ? `<span class="kpi-double-chip">🔥 쌍끌이 ${dbCnt}</span>` : ""}
             </div>
             <div class="kpi-sub" style="margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${subText}</div>
@@ -1797,7 +1797,7 @@
         rows = rows.filter((r) => Boolean(r.is_double_buy_streak));
       }
 
-      // 선택된 컬럼 기준 정렬 (기본: 시가총액 내림차순 상위 1~10위, null 값은 항상 하단)
+      // 선택된 컬럼 기준 정렬 (기본: 1차 기관 누적 순매수 금액순, 2차 동률 시 시가총액순)
       rows = [...rows].sort((a, b) => {
         const va = getSortValue(a, sortKey, isFallback);
         const vb = getSortValue(b, sortKey, isFallback);
@@ -1807,14 +1807,18 @@
         if (va !== vb) {
           return sortDir === "desc" ? vb - va : va - vb;
         }
-        const aFallback = getSortValue(a, "market_cap_eok", isFallback) ?? -Infinity;
-        const bFallback = getSortValue(b, "market_cap_eok", isFallback) ?? -Infinity;
-        return bFallback - aFallback;
+        // 동률 시 2차 정렬: 시가총액 내림차순, 그래도 동률이면 기관 누적 순매수 금액 내림차순
+        const aMcap = getSortValue(a, "market_cap_eok", isFallback) ?? -Infinity;
+        const bMcap = getSortValue(b, "market_cap_eok", isFallback) ?? -Infinity;
+        if (aMcap !== bMcap) return bMcap - aMcap;
+        const aInst = getSortValue(a, "inst_amt", isFallback) ?? -Infinity;
+        const bInst = getSortValue(b, "inst_amt", isFallback) ?? -Infinity;
+        return bInst - aInst;
       }).slice(0, maxRank);
 
-      const resetBtn = document.getElementById("btnResetMcapSort");
+      const resetBtn = document.getElementById("btnResetDefaultSort");
       if (resetBtn) {
-        resetBtn.classList.toggle("active", sortKey === "market_cap_eok" && sortDir === "desc");
+        resetBtn.classList.toggle("active", sortKey === "inst_amt" && sortDir === "desc");
       }
       document.getElementById("doubleOnlyBtn").classList.toggle("active", doubleOnly);
       updateSortHeaders();
@@ -1822,15 +1826,17 @@
       colInstCum.textContent = "기관 누적 (연속기간)";
       colFrgnCum.textContent = "외국인 누적 (연속기간)";
 
-      const sortLabel = `${SORT_LABELS[sortKey] || "시가총액(억 원)"} ${sortDir === "desc" ? "높은 순" : "낮은 순"}`;
+      const sortLabel = sortKey === "inst_amt" && sortDir === "desc"
+        ? "기관 순매수 금액순 (동률 시 시총순)"
+        : `${SORT_LABELS[sortKey] || "기관 누적 순매수 금액"} ${sortDir === "desc" ? "높은 순" : "낮은 순"}`;
       const countLabel = (!doubleOnly && totalConsec > rows.length)
-        ? `시가총액 상위 1~${rows.length}위 / 전체 ${totalConsec}종목`
-        : `시가총액 상위 1~${rows.length}위`;
-      titleEl.textContent = `[${marketName} · ${activeSector}] 기관 5거래일+ 연속 순매수 (${rows.length > 0 ? countLabel : "0종목"}${doubleOnly ? " · 쌍끌이 필터" : ""})`;
-      captionEl.textContent = `순위 기준: 시가총액 상위 1~${maxRank}위 · 현재 정렬: ${sortLabel} · 행 클릭 시 보유현황 및 7거래일 상세 펼치기`;
+        ? `상위 1~${rows.length}위 / 전체 ${totalConsec}종목`
+        : `상위 1~${rows.length}위`;
+      titleEl.textContent = `[${marketName} · ${activeSector}] 시총 2,000억+ · 기관 5일+ 연속 (${rows.length > 0 ? countLabel : "0종목"}${doubleOnly ? " · 쌍끌이 필터" : ""})`;
+      captionEl.textContent = `기준: 기관 순매수 금액순 (동률 시 시총순) TOP ${maxRank} · 현재 정렬: ${sortLabel} · 행 클릭 시 상세 펼치기`;
 
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="13" class="empty-state">${doubleOnly ? "현재 조건에 해당하는 쌍끌이 매수 종목이 없습니다." : "기준 거래일 현재 해당 섹터에서 기관 5거래일 이상 연속 순매수 조건을 충족한 종목이 없습니다."}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="13" class="empty-state">${doubleOnly ? "현재 조건에 해당하는 쌍끌이 매수 종목이 없습니다." : "기준 거래일 현재 해당 섹터에서 시총 2,000억 원 이상 · 기관 5거래일 이상 연속 순매수 조건을 충족한 종목이 없습니다."}</td></tr>`;
         return;
       }
 
@@ -1918,7 +1924,7 @@
       if (!activeSector || !mData.sectors[activeSector]) {
         activeSector = order[0];
       }
-      sortKey = "market_cap_eok";
+      sortKey = "inst_amt";
       sortDir = "desc";
       expandedCodes.clear();
       renderMarketSwitcher();
@@ -1929,7 +1935,7 @@
 
     function selectSector(sectorName) {
       activeSector = sectorName;
-      sortKey = "market_cap_eok";
+      sortKey = "inst_amt";
       sortDir = "desc";
       expandedCodes.clear();
       renderKpis();
@@ -1952,8 +1958,8 @@
       const sOrder = mData.sector_order || Object.keys(mData.sectors || {});
       activeSector = sOrder[0];
 
-      document.getElementById("btnResetMcapSort").addEventListener("click", () => {
-        sortKey = "market_cap_eok";
+      document.getElementById("btnResetDefaultSort").addEventListener("click", () => {
+        sortKey = "inst_amt";
         sortDir = "desc";
         renderTable();
       });
