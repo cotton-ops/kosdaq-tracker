@@ -14,10 +14,11 @@ import datetime
 import json
 import logging
 import os
+import re
 import smtplib
 import sys
 import warnings
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError, as_completed
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from pathlib import Path
@@ -208,6 +209,8 @@ SECTORS: dict[str, list[tuple[str, str]]] = {
 
 MIN_CONSECUTIVE_DAYS = 5
 TREND_DAYS = 7
+AVG_PRICE_DAYS = 20
+INST_HOLDING_DAYS = 60
 FALLBACK_TOP_N = 5
 KST = datetime.timezone(datetime.timedelta(hours=9))
 DEFAULT_DASHBOARD_URL = "https://cotton-ops.github.io/kosdaq-tracker/"
@@ -238,36 +241,163 @@ def parse_float(raw: Any) -> float | None:
         return None
 
 
-def check_pykrx_available() -> tuple[bool, str | None]:
-    """pykrx KRX 엔드포인트 응답 여부를 사전 점검합니다."""
-    try:
+def parse_korean_eok(raw: Any) -> float | None:
+    """네이버 금융 시가총액 문자열(예: '4조 1,231억', '3,324억', '1조')을 억 원 단위 실수로 변환."""
+    if raw is None:
+        return None
+    s = str(raw).strip()
+    if not s or s == "-":
+        return None
+    jo_match = re.search(r"([\d,]+(?:\.\d+)?)\s*조", s)
+    eok_match = re.search(r"([\d,]+(?:\.\d+)?)\s*억", s)
+    if jo_match or eok_match:
+        total_eok = 0.0
+        if jo_match:
+            total_eok += float(jo_match.group(1).replace(",", "")) * 10000.0
+        if eok_match:
+            total_eok += float(eok_match.group(1).replace(",", ""))
+        return round(total_eok, 1)
+    val = parse_float(s)
+    return round(val, 1) if val is not None else None
+
+
+def calc_20d_avg_price(
+    flow_records: list[dict[str, Any]],
+    vol_key: str,
+    val_key: str,
+    current_price: int,
+    window: int = AVG_PRICE_DAYS,
+) -> tuple[int | None, float | None, int]:
+    """최근 20거래일 중 순매수 거래일의 '순매수 거래대금 총합 ÷ 순매수 거래량 총합'으로 추정 평단가 및 현재가 대비 괴리율(%) 계산."""
+    recent = flow_records[:window]
+    buy_days = [r for r in recent if (r.get(vol_key) or 0) > 0 and (r.get(val_key) or 0) > 0]
+    if not buy_days:
+        return None, None, 0
+    total_vol = sum(int(r[vol_key]) for r in buy_days)
+    total_val = sum(int(r[val_key]) for r in buy_days)
+    if total_vol <= 0 or total_val <= 0:
+        return None, None, 0
+    avg_price = int(round(total_val / total_vol))
+    gap_pct = (
+        round(((avg_price - current_price) / current_price) * 100.0, 2)
+        if current_price and current_price > 0
+        else None
+    )
+    return avg_price, gap_pct, len(buy_days)
+
+
+def check_pykrx_available() -> tuple[bool, bool, str | None]:
+    """pykrx KRX 엔드포인트(수급·시총·외국인소진율) 응답 여부를 타임아웃 보호 하에 사전 점검합니다."""
+
+    def _probe() -> tuple[bool, bool, str | None]:
         from pykrx import stock
 
         today = datetime.datetime.now(KST).date()
         end_str = today.strftime("%Y%m%d")
         start_str = (today - datetime.timedelta(days=14)).strftime("%Y%m%d")
+        use_flow = False
+        use_cap = False
+        last_dt: str | None = None
+
         # pykrx 내부 로깅 버그(logging.info(args, kwargs)) 노이즈 방지
         logging.disable(logging.CRITICAL)
         try:
-            df = stock.get_market_trading_value_by_date(start_str, end_str, "058470")
+            try:
+                df_cap = stock.get_market_cap_by_date(start_str, end_str, "058470")
+                df_frgn = stock.get_exhaustion_rates_of_foreign_investment_by_date(start_str, end_str, "058470")
+                if (
+                    df_cap is not None
+                    and not df_cap.empty
+                    and "시가총액" in df_cap.columns
+                    and df_frgn is not None
+                    and not df_frgn.empty
+                    and "보유수량" in df_frgn.columns
+                ):
+                    use_cap = True
+                    last_dt = df_cap.index[-1].strftime("%Y%m%d")
+            except Exception:
+                use_cap = False
+
+            try:
+                df_val = stock.get_market_trading_value_by_date(start_str, end_str, "058470")
+                if df_val is not None and not df_val.empty and "기관합계" in df_val.columns:
+                    use_flow = True
+                    last_dt = df_val.index[-1].strftime("%Y%m%d")
+            except Exception:
+                use_flow = False
         finally:
             logging.disable(logging.NOTSET)
-        if df is not None and not df.empty and "기관합계" in df.columns:
-            last_dt = df.index[-1].strftime("%Y%m%d")
-            logger.info("pykrx KRX 데이터 정상 연결 확인 (최근 거래일: %s)", last_dt)
-            return True, last_dt
+
+        return use_flow, use_cap, last_dt
+
+    executor = ThreadPoolExecutor(max_workers=1)
+    fut = executor.submit(_probe)
+    try:
+        use_flow, use_cap, last_dt = fut.result(timeout=12)
+        if use_flow or use_cap:
+            logger.info(
+                "pykrx KRX 연결 점검 완료 (수급=%s, 시총/외국인=%s, 최근 거래일=%s)",
+                use_flow,
+                use_cap,
+                last_dt,
+            )
+            return use_flow, use_cap, last_dt
+    except FuturesTimeoutError:
+        logger.info("pykrx KRX 사전 점검 타임아웃(12초) -> 네이버 금융 API 모드로 전환합니다.")
     except Exception as exc:
         logger.info("pykrx KRX 조회 불가(%s) -> 네이버 금융 API 모드로 전환합니다.", exc)
-    logger.info("pykrx KRX 응답 없음 -> 네이버 금융 투자자별 매매동향 API 모드로 수집합니다.")
-    return False, None
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)
+
+    logger.info("pykrx KRX 응답 없음 -> 네이버 금융 API 모드로 수집합니다.")
+    return False, False, None
 
 
-def fetch_pykrx_investor_daily(code: str, end_ymd: str) -> list[dict[str, Any]]:
-    """pykrx로 최근 약 25거래일 종가·등락률 및 기관·외국인 순매수 금액/수량 조회 (최신일 우선 정렬)."""
+def fetch_pykrx_market_cap_and_foreign(code: str, end_ymd: str) -> dict[str, Any]:
+    """pykrx로 최신 거래일 시가총액(억 원), 상장주식수, 외국인 보유수량/지분율(%) 조회."""
     from pykrx import stock
 
     end_dt = datetime.datetime.strptime(end_ymd, "%Y%m%d").date()
-    start_ymd = (end_dt - datetime.timedelta(days=45)).strftime("%Y%m%d")
+    start_ymd = (end_dt - datetime.timedelta(days=14)).strftime("%Y%m%d")
+    out: dict[str, Any] = {}
+
+    logging.disable(logging.CRITICAL)
+    try:
+        try:
+            df_cap = stock.get_market_cap_by_date(start_ymd, end_ymd, code)
+            if df_cap is not None and not df_cap.empty:
+                latest_cap = df_cap.iloc[-1]
+                if "시가총액" in df_cap.columns and latest_cap["시가총액"] is not None:
+                    out["market_cap_eok"] = round(float(latest_cap["시가총액"]) / 1e8, 1)
+                if "상장주식수" in df_cap.columns and latest_cap["상장주식수"] is not None:
+                    out["listed_shares"] = int(latest_cap["상장주식수"])
+        except Exception:
+            pass
+
+        try:
+            df_frgn = stock.get_exhaustion_rates_of_foreign_investment_by_date(start_ymd, end_ymd, code)
+            if df_frgn is not None and not df_frgn.empty:
+                latest_frgn = df_frgn.iloc[-1]
+                if "보유수량" in df_frgn.columns and latest_frgn["보유수량"] is not None:
+                    out["frgn_holding_shares"] = int(latest_frgn["보유수량"])
+                if "지분율" in df_frgn.columns and latest_frgn["지분율"] is not None:
+                    out["frgn_holding_ratio"] = round(float(latest_frgn["지분율"]), 2)
+                if "상장주식수" in df_frgn.columns and latest_frgn["상장주식수"] is not None and "listed_shares" not in out:
+                    out["listed_shares"] = int(latest_frgn["상장주식수"])
+        except Exception:
+            pass
+    finally:
+        logging.disable(logging.NOTSET)
+
+    return out
+
+
+def fetch_pykrx_investor_daily(code: str, end_ymd: str) -> list[dict[str, Any]]:
+    """pykrx로 최근 60거래일 종가·등락률 및 기관·외국인 순매수 금액/수량 조회 (최신일 우선 정렬)."""
+    from pykrx import stock
+
+    end_dt = datetime.datetime.strptime(end_ymd, "%Y%m%d").date()
+    start_ymd = (end_dt - datetime.timedelta(days=110)).strftime("%Y%m%d")
 
     df_val = stock.get_market_trading_value_by_date(start_ymd, end_ymd, code)
     df_vol = stock.get_market_trading_volume_by_date(start_ymd, end_ymd, code)
@@ -288,7 +418,7 @@ def fetch_pykrx_investor_daily(code: str, end_ymd: str) -> list[dict[str, Any]]:
     has_chg = df_ohlcv is not None and not df_ohlcv.empty and "등락률" in df_ohlcv.columns
 
     records: list[dict[str, Any]] = []
-    for dt_idx in sorted(df_val.index, reverse=True)[:25]:
+    for dt_idx in sorted(df_val.index, reverse=True)[:INST_HOLDING_DAYS]:
         ymd = dt_idx.strftime("%Y-%m-%d")
         inst_val_krw = int(df_val.loc[dt_idx, "기관합계"])
         inst_vol = int(df_vol.loc[dt_idx, "기관합계"]) if dt_idx in df_vol.index else 0
@@ -317,15 +447,16 @@ def fetch_pykrx_investor_daily(code: str, end_ymd: str) -> list[dict[str, Any]]:
                 "frgn_val_krw": frgn_val_krw,
                 "close_price": cp,
                 "change_pct": chg,
+                "frgn_hold_ratio": None,
             }
         )
     return records
 
 
 def fetch_naver_investor_daily(session: requests.Session, code: str, bizdate: str) -> list[dict[str, Any]]:
-    """네이버 금융 모바일 JSON API(trend + price)로 최근 25거래일 종가·등락률 및 기관·외국인 순매수 조회."""
-    trend_url = f"https://m.stock.naver.com/api/stock/{code}/trend?pageSize=25&bizdate={bizdate}"
-    price_url = f"https://m.stock.naver.com/api/stock/{code}/price?pageSize=25&page=1"
+    """네이버 금융 모바일 JSON API(trend + price)로 최근 60거래일 종가·등락률 및 기관·외국인 순매수 조회."""
+    trend_url = f"https://m.stock.naver.com/api/stock/{code}/trend?pageSize={INST_HOLDING_DAYS}&bizdate={bizdate}"
+    price_url = f"https://m.stock.naver.com/api/stock/{code}/price?pageSize={INST_HOLDING_DAYS}&page=1"
 
     r_trend = session.get(trend_url, headers=HEADERS, timeout=10)
     if r_trend.status_code != 200:
@@ -362,6 +493,7 @@ def fetch_naver_investor_daily(session: requests.Session, code: str, bizdate: st
         if inst_vol is None:
             continue
         frgn_vol = parse_number(item.get("foreignerPureBuyQuant")) or 0
+        frgn_hold_ratio = parse_float(item.get("foreignerHoldRatio"))
         cp = parse_number(item.get("closePrice"))
         if cp is None:
             cp = price_map.get(ymd_compact)
@@ -378,6 +510,7 @@ def fetch_naver_investor_daily(session: requests.Session, code: str, bizdate: st
                 "frgn_val_krw": frgn_val_krw,
                 "close_price": cp,
                 "change_pct": chg,
+                "frgn_hold_ratio": round(frgn_hold_ratio, 2) if frgn_hold_ratio is not None else None,
             }
         )
     return records
@@ -401,7 +534,8 @@ def analyze_stock(
     code: str,
     sector: str,
     specialty: str,
-    use_pykrx: bool,
+    use_pykrx_flow: bool,
+    use_pykrx_cap: bool,
     pykrx_end_ymd: str | None,
     today_ymd: str,
 ) -> dict[str, Any] | None:
@@ -428,9 +562,11 @@ def analyze_stock(
         if current_price is None:
             return None
 
-        # 2. 증권사 목표주가 컨센서스 (네이버 금융 integration -> 없으면 Yahoo Finance 보조)
+        # 2. 증권사 목표주가 컨센서스 + 시가총액·외국인 지분율 보조 수집 (네이버 금융 integration)
         target_price: int | None = None
         target_source: str | None = None
+        naver_market_cap_eok: float | None = None
+        naver_frgn_ratio: float | None = None
         r_integ = session.get(
             f"https://m.stock.naver.com/api/stock/{code}/integration",
             headers=HEADERS,
@@ -444,6 +580,15 @@ def analyze_stock(
                 target_price = t_val
                 target_source = "naver"
 
+            for info_item in integ.get("totalInfos") or []:
+                info_code = info_item.get("code")
+                if info_code == "marketValue":
+                    naver_market_cap_eok = parse_korean_eok(info_item.get("value"))
+                elif info_code == "foreignRate":
+                    fr = parse_float(info_item.get("value"))
+                    if fr is not None:
+                        naver_frgn_ratio = round(fr, 2)
+
         if target_price is None:
             yf_target = fetch_yfinance_target_price(code)
             if yf_target:
@@ -454,10 +599,10 @@ def analyze_stock(
         if target_price and current_price > 0:
             upside_pct = round(((target_price - current_price) / current_price) * 100.0, 2)
 
-        # 3. 기관·외국인 일별 순매수 내역 (pykrx 우선, 불가 시 네이버 금융 API)
+        # 3. 기관·외국인 일별 순매수 내역 (최근 60거래일, pykrx 우선 / 불가 시 네이버 금융 API)
         flow_records: list[dict[str, Any]] = []
         flow_source = "naver"
-        if use_pykrx and pykrx_end_ymd:
+        if use_pykrx_flow and pykrx_end_ymd:
             try:
                 flow_records = fetch_pykrx_investor_daily(code, pykrx_end_ymd)
                 if flow_records:
@@ -472,6 +617,71 @@ def analyze_stock(
         if not flow_records:
             logger.warning("[%s] %s(%s) 기관·외국인 수급 데이터 없음", sector, name, code)
             return None
+
+        # 3-1. 시가총액 & 외국인 보유현황 (pykrx 우선, 불가 시 네이버 금융 API 폴백)
+        market_cap_eok: float | None = None
+        market_cap_source: str | None = None
+        listed_shares: int | None = None
+        frgn_holding_shares: int | None = None
+        frgn_holding_ratio: float | None = None
+        frgn_holding_eok: float | None = None
+        frgn_holding_source: str | None = None
+
+        if use_pykrx_cap and pykrx_end_ymd:
+            krx_info = fetch_pykrx_market_cap_and_foreign(code, pykrx_end_ymd)
+            if krx_info.get("market_cap_eok") is not None:
+                market_cap_eok = krx_info["market_cap_eok"]
+                market_cap_source = "pykrx"
+            if krx_info.get("listed_shares") is not None:
+                listed_shares = krx_info["listed_shares"]
+            if krx_info.get("frgn_holding_shares") is not None:
+                frgn_holding_shares = krx_info["frgn_holding_shares"]
+                frgn_holding_source = "pykrx"
+            if krx_info.get("frgn_holding_ratio") is not None:
+                frgn_holding_ratio = krx_info["frgn_holding_ratio"]
+
+        if market_cap_eok is None and naver_market_cap_eok is not None:
+            market_cap_eok = naver_market_cap_eok
+            market_cap_source = "naver"
+
+        if listed_shares is None and market_cap_eok is not None and current_price > 0:
+            listed_shares = int(round((market_cap_eok * 1e8) / current_price))
+
+        if frgn_holding_ratio is None:
+            if naver_frgn_ratio is not None:
+                frgn_holding_ratio = naver_frgn_ratio
+            elif flow_records and flow_records[0].get("frgn_hold_ratio") is not None:
+                frgn_holding_ratio = flow_records[0]["frgn_hold_ratio"]
+
+        if frgn_holding_shares is None and listed_shares is not None and frgn_holding_ratio is not None:
+            frgn_holding_shares = int(round(listed_shares * (frgn_holding_ratio / 100.0)))
+            frgn_holding_source = frgn_holding_source or "naver"
+
+        if frgn_holding_shares is not None and current_price > 0:
+            frgn_holding_eok = round((frgn_holding_shares * current_price) / 1e8, 1)
+        elif market_cap_eok is not None and frgn_holding_ratio is not None:
+            frgn_holding_eok = round(market_cap_eok * (frgn_holding_ratio / 100.0), 1)
+            frgn_holding_source = frgn_holding_source or "naver"
+
+        # 3-2. 기관 보유현황 (최근 60거래일 기관 누적 순매수 잔고 추정치 · 현재가 평가)
+        recent_60 = flow_records[:INST_HOLDING_DAYS]
+        inst_holding_days = len(recent_60)
+        inst_60d_net_vol = sum(int(r["inst_vol"]) for r in recent_60)
+        inst_holding_eok: float | None = (
+            round((inst_60d_net_vol * current_price) / 1e8, 1) if current_price > 0 else None
+        )
+        inst_holding_ratio: float | None = None
+        if inst_holding_eok is not None and market_cap_eok and market_cap_eok > 0:
+            inst_holding_ratio = round((inst_holding_eok / market_cap_eok) * 100.0, 2)
+        inst_holding_basis = f"최근 {inst_holding_days}거래일 기관 누적 순매수 추정(현재가 평가)"
+
+        # 3-3. 기관·외국인 추정 평단가 (최근 20거래일 순매수 거래일 가중평균) 및 현재가 대비 괴리율(%)
+        inst_avg_price_20d, inst_avg_gap_pct, inst_buy_days_20d = calc_20d_avg_price(
+            flow_records, "inst_vol", "inst_val_krw", current_price, AVG_PRICE_DAYS
+        )
+        frgn_avg_price_20d, frgn_avg_gap_pct, frgn_buy_days_20d = calc_20d_avg_price(
+            flow_records, "frgn_vol", "frgn_val_krw", current_price, AVG_PRICE_DAYS
+        )
 
         # 4. 기관 연속 순매수 일수 및 해당 기간 기관·외국인 누적 순매수 계산
         consecutive_days = 0
@@ -573,6 +783,24 @@ def analyze_stock(
             "specialty": specialty,
             "current_price": current_price,
             "change_pct": change_pct,
+            "market_cap_eok": market_cap_eok,
+            "market_cap_source": market_cap_source,
+            "listed_shares": listed_shares,
+            "inst_holding_eok": inst_holding_eok,
+            "inst_holding_ratio": inst_holding_ratio,
+            "inst_holding_shares": inst_60d_net_vol,
+            "inst_holding_days": inst_holding_days,
+            "inst_holding_basis": inst_holding_basis,
+            "inst_avg_price_20d": inst_avg_price_20d,
+            "inst_avg_gap_pct": inst_avg_gap_pct,
+            "inst_buy_days_20d": inst_buy_days_20d,
+            "frgn_holding_shares": frgn_holding_shares,
+            "frgn_holding_eok": frgn_holding_eok,
+            "frgn_holding_ratio": frgn_holding_ratio,
+            "frgn_holding_source": frgn_holding_source,
+            "frgn_avg_price_20d": frgn_avg_price_20d,
+            "frgn_avg_gap_pct": frgn_avg_gap_pct,
+            "frgn_buy_days_20d": frgn_buy_days_20d,
             "price_change_7d_pct": price_change_7d_pct,
             "target_price": target_price,
             "upside_pct": upside_pct,
@@ -616,7 +844,7 @@ def analyze_stock(
 def collect_all_sectors() -> dict[str, Any]:
     now = datetime.datetime.now(KST)
     today_ymd = now.strftime("%Y%m%d")
-    use_pykrx, pykrx_end_ymd = check_pykrx_available()
+    use_pykrx_flow, use_pykrx_cap, pykrx_end_ymd = check_pykrx_available()
 
     tasks: list[tuple[str, str, str]] = [
         (sector, code, specialty)
@@ -629,7 +857,14 @@ def collect_all_sectors() -> dict[str, Any]:
     with ThreadPoolExecutor(max_workers=10) as executor:
         future_map = {
             executor.submit(
-                analyze_stock, code, sector, specialty, use_pykrx, pykrx_end_ymd, today_ymd
+                analyze_stock,
+                code,
+                sector,
+                specialty,
+                use_pykrx_flow,
+                use_pykrx_cap,
+                pykrx_end_ymd,
+                today_ymd,
             ): (sector, code)
             for sector, code, specialty in tasks
         }
@@ -707,8 +942,15 @@ def collect_all_sectors() -> dict[str, Any]:
         "latest_trade_date": latest_trade_date,
         "min_consecutive_days": MIN_CONSECUTIVE_DAYS,
         "data_sources": {
-            "flow": "pykrx (KRX)" if use_pykrx else "네이버 금융 투자자별 매매동향 API (추정금액=순매수량×종가)",
+            "flow": "pykrx (KRX)" if use_pykrx_flow else "네이버 금융 투자자별 매매동향 API (추정금액=순매수량×종가)",
             "consensus": "네이버 금융 컨센서스 + Yahoo Finance(.KQ)",
+            "market_cap_foreign": (
+                "pykrx (KRX 시가총액·외국인 소진율)"
+                if use_pykrx_cap
+                else "네이버 금융 (시총·외국인 지분율, pykrx 폴백)"
+            ),
+            "inst_holding": f"최근 {INST_HOLDING_DAYS}거래일 기관 누적 순매수 잔고 추정치(현재가 평가 · KRX 기관 총보유잔고 비공개 보완)",
+            "avg_price": f"최근 {AVG_PRICE_DAYS}거래일 순매수 거래일 가중평균 단가(순매수대금합÷순매수량합)",
         },
         "summary": {
             "total_sectors": len(SECTORS),
@@ -753,6 +995,61 @@ def fmt_eok(val: float) -> str:
 def fmt_vol(val: int) -> str:
     sign = "+" if val > 0 else ""
     return f"{sign}{val:,}주"
+
+
+def fmt_market_cap(val: float | None) -> str:
+    if val is None:
+        return "-"
+    if abs(val) >= 100:
+        return f"{val:,.0f}억"
+    return f"{val:,.1f}억"
+
+
+def fmt_holding_stack_html(
+    amt_eok: float | None,
+    ratio_pct: float | None,
+    avg_price: int | None,
+    avg_gap_pct: float | None,
+    signed_amt: bool = False,
+) -> str:
+    """이메일용 보유현황 2줄 스택(상단: 금액·비율 / 하단: 20일 추정 평단가 및 현재가 대비 괴리율)."""
+    if amt_eok is None and ratio_pct is None:
+        top_html = '<div style="color:#64748b;">-</div>'
+    else:
+        if amt_eok is None:
+            amt_str = "-"
+            amt_color = "#475569"
+        elif signed_amt:
+            sign = "+" if amt_eok > 0 else ""
+            amt_str = f"{sign}{amt_eok:,.1f}억" if abs(amt_eok) < 1000 else f"{sign}{amt_eok:,.0f}억"
+            amt_color = "#dc2626" if amt_eok > 0 else ("#2563eb" if amt_eok < 0 else "#64748b")
+        else:
+            amt_str = f"{amt_eok:,.1f}억" if abs(amt_eok) < 1000 else f"{amt_eok:,.0f}억"
+            amt_color = "#0f172a"
+
+        if ratio_pct is None:
+            ratio_html = ""
+        else:
+            r_sign = "+" if (signed_amt and ratio_pct > 0) else ""
+            ratio_html = f' <span style="font-size:10.5px;color:#475569;font-weight:600;">({r_sign}{ratio_pct:.2f}%)</span>'
+
+        top_html = f'<div style="font-weight:700;color:{amt_color};line-height:1.25;">{amt_str}{ratio_html}</div>'
+
+    if avg_price is None:
+        bottom_html = '<div style="font-size:10.5px;color:#94a3b8;margin-top:2px;">평단 -</div>'
+    else:
+        if avg_gap_pct is not None:
+            g_sign = "+" if avg_gap_pct > 0 else ""
+            g_color = "#dc2626" if avg_gap_pct > 0 else ("#2563eb" if avg_gap_pct < 0 else "#64748b")
+            gap_html = f' <span style="color:{g_color};font-weight:600;">({g_sign}{avg_gap_pct:.1f}%)</span>'
+        else:
+            gap_html = ""
+        bottom_html = (
+            f'<div style="font-size:10.5px;color:#64748b;margin-top:2px;line-height:1.2;">'
+            f"평단 {avg_price:,}원{gap_html}</div>"
+        )
+
+    return f"<div>{top_html}{bottom_html}</div>"
 
 
 def fmt_rank_html(rank: int) -> str:
@@ -894,31 +1191,49 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
                 else ""
             )
 
+            inst_holding_html = fmt_holding_stack_html(
+                row.get("inst_holding_eok"),
+                row.get("inst_holding_ratio"),
+                row.get("inst_avg_price_20d"),
+                row.get("inst_avg_gap_pct"),
+                signed_amt=True,
+            )
+            frgn_holding_html = fmt_holding_stack_html(
+                row.get("frgn_holding_eok"),
+                row.get("frgn_holding_ratio"),
+                row.get("frgn_avg_price_20d"),
+                row.get("frgn_avg_gap_pct"),
+                signed_amt=False,
+            )
+
             rows_html.append(
                 f"""
                 <tr style="background:{bg};">
-                  <td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{fmt_rank_html(rank_num)}</td>
-                  <td style="padding:10px 10px;border-bottom:1px solid #e2e8f0;font-weight:600;color:#0f172a;white-space:nowrap;">
+                  <td style="padding:8px 6px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{fmt_rank_html(rank_num)}</td>
+                  <td style="padding:8px 8px;border-bottom:1px solid #e2e8f0;font-weight:600;color:#0f172a;white-space:nowrap;">
                     <div>
                       <a href="{naver_url}" style="color:#0f172a;text-decoration:none;">{row['name']}</a>
-                      <span style="color:#64748b;font-weight:400;font-size:11px;">({row['code']})</span>
+                      <span style="color:#64748b;font-weight:400;font-size:10.5px;">({row['code']})</span>
                     </div>
                     {specialty_html}
                   </td>
-                  <td style="padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">{fmt_price(row['current_price'])}</td>
-                  <td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{fmt_7d_trend_html(row.get('daily_trend', []), row.get('price_change_7d_pct'))}</td>
-                  <td style="padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">{fmt_target(row['target_price'], row['upside_pct'])}</td>
-                  <td style="padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{days_txt}</td>
-                  <td style="padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">
+                  <td style="padding:8px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;font-weight:600;">{fmt_price(row['current_price'])}</td>
+                  <td style="padding:8px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;color:#334155;font-weight:600;">{fmt_market_cap(row.get('market_cap_eok'))}</td>
+                  <td style="padding:8px 6px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{fmt_7d_trend_html(row.get('daily_trend', []), row.get('price_change_7d_pct'))}</td>
+                  <td style="padding:8px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">{fmt_target(row['target_price'], row['upside_pct'])}</td>
+                  <td style="padding:8px 7px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{days_txt}</td>
+                  <td style="padding:8px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">
                     <div style="font-weight:700;color:{inst_color};">{fmt_eok(inst_amt)}</div>
-                    <div style="font-size:11px;color:#64748b;">{fmt_vol(inst_vol)}</div>
+                    <div style="font-size:10.5px;color:#64748b;">{fmt_vol(inst_vol)}</div>
                   </td>
-                  <td style="padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{fmt_frgn_days_html(row['frgn_consecutive_days'])}</td>
-                  <td style="padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">
+                  <td style="padding:8px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">{inst_holding_html}</td>
+                  <td style="padding:8px 7px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{fmt_frgn_days_html(row['frgn_consecutive_days'])}</td>
+                  <td style="padding:8px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">
                     <div style="font-weight:700;color:{frgn_color};">{fmt_eok(frgn_amt)}</div>
-                    <div style="font-size:11px;color:#64748b;">{fmt_vol(frgn_vol)}</div>
+                    <div style="font-size:10.5px;color:#64748b;">{fmt_vol(frgn_vol)}</div>
                   </td>
-                  <td style="padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{fmt_supply_badge_html(is_double, status_lbl)}</td>
+                  <td style="padding:8px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">{frgn_holding_html}</td>
+                  <td style="padding:8px 7px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{fmt_supply_badge_html(is_double, status_lbl)}</td>
                 </tr>
                 """
             )
@@ -939,25 +1254,30 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
                 <span style="display:inline-block;margin-left:8px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:{badge_bg};color:{badge_fg};">{badge_txt}</span>
               </div>
               {fallback_note}
-              <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #cbd5e1;font-size:12.5px;">
-                <thead>
-                  <tr style="background:#1e293b;color:#f8fafc;">
-                    <th style="padding:10px 8px;text-align:center;">순위</th>
-                    <th style="padding:10px 10px;text-align:left;">종목명(코드)</th>
-                    <th style="padding:10px 10px;text-align:right;">현재가</th>
-                    <th style="padding:10px 8px;text-align:center;">최근 7일 추세</th>
-                    <th style="padding:10px 10px;text-align:right;">목표주가(괴리율%)</th>
-                    <th style="padding:10px 10px;text-align:center;">기관 연속</th>
-                    <th style="padding:10px 10px;text-align:right;">기관 누적({period_tag})</th>
-                    <th style="padding:10px 10px;text-align:center;">외국인 연속</th>
-                    <th style="padding:10px 10px;text-align:right;">외국인 누적({period_tag})</th>
-                    <th style="padding:10px 10px;text-align:center;">수급 상태</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {''.join(rows_html)}
-                </tbody>
-              </table>
+              <div style="overflow-x:auto;">
+                <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #cbd5e1;font-size:11.5px;">
+                  <thead>
+                    <tr style="background:#1e293b;color:#f8fafc;">
+                      <th style="padding:9px 6px;text-align:center;white-space:nowrap;">순위</th>
+                      <th style="padding:9px 8px;text-align:left;white-space:nowrap;">종목명(코드)</th>
+                      <th style="padding:9px 8px;text-align:right;white-space:nowrap;">현재가</th>
+                      <th style="padding:9px 8px;text-align:right;white-space:nowrap;">시총</th>
+                      <th style="padding:9px 6px;text-align:center;white-space:nowrap;">최근 7일 추세</th>
+                      <th style="padding:9px 8px;text-align:right;white-space:nowrap;">목표주가(괴리율)</th>
+                      <th style="padding:9px 7px;text-align:center;white-space:nowrap;">기관 연속</th>
+                      <th style="padding:9px 8px;text-align:right;white-space:nowrap;">기관 누적({period_tag})</th>
+                      <th style="padding:9px 8px;text-align:right;white-space:nowrap;">기관 보유<br><span style="font-weight:400;font-size:10px;color:#cbd5e1;">60일추정·20일평단</span></th>
+                      <th style="padding:9px 7px;text-align:center;white-space:nowrap;">외국인 연속</th>
+                      <th style="padding:9px 8px;text-align:right;white-space:nowrap;">외국인 누적({period_tag})</th>
+                      <th style="padding:9px 8px;text-align:right;white-space:nowrap;">외국인 보유<br><span style="font-weight:400;font-size:10px;color:#cbd5e1;">금액·비율·20일평단</span></th>
+                      <th style="padding:9px 7px;text-align:center;white-space:nowrap;">수급 상태</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {''.join(rows_html)}
+                  </tbody>
+                </table>
+              </div>
             </div>
             """
         )
@@ -965,8 +1285,8 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
     return f"""<!DOCTYPE html>
 <html lang="ko">
 <head><meta charset="utf-8"></head>
-<body style="margin:0;padding:24px;background:#f1f5f9;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:#0f172a;">
-  <div style="max-width:1140px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">
+<body style="margin:0;padding:20px;background:#f1f5f9;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:#0f172a;">
+  <div style="max-width:1380px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">
     <div style="background:linear-gradient(135deg,#0f172a,#1e3a8a);padding:24px 28px;color:#ffffff;">
       <div style="font-size:12px;letter-spacing:0.06em;color:#93c5fd;font-weight:600;">KOSDAQ INSTITUTIONAL &amp; FOREIGN FLOW REPORT</div>
       <h1 style="margin:6px 0 8px;font-size:22px;line-height:1.3;">코스닥 7대 섹터 기관·외국인 수급 리포트</h1>
@@ -979,7 +1299,7 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
       </div>
     </div>
 
-    <div style="padding:24px 28px;">
+    <div style="padding:22px 24px;">
       <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:14px 16px;margin-bottom:24px;font-size:13px;color:#1e3a8a;">
         <strong>📊 고정 대시보드 바로가기 (GitHub Pages):</strong><br>
         <a href="{dashboard_url}" style="color:#1d4ed8;font-weight:700;word-break:break-all;">{dashboard_url}</a>
@@ -990,10 +1310,13 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
 
       {''.join(sector_blocks)}
 
-      <div style="margin-top:20px;padding-top:14px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;line-height:1.6;">
+      <div style="margin-top:20px;padding-top:14px;border-top:1px solid #e2e8f0;font-size:11.5px;color:#64748b;line-height:1.65;">
         • 수급 표기 기준: <span style="color:#dc2626;font-weight:600;">빨간색 = 순매수</span> / <span style="color:#2563eb;font-weight:600;">파란색 = 순매도</span> · 🔥 쌍끌이 = 동일 기간 기관과 외국인이 모두 순매수<br>
+        • 기관 보유(60일추정): KRX는 기관 총보유잔고를 비공개하므로 <strong>최근 {INST_HOLDING_DAYS}거래일 기관 누적 순매수 수량 × 현재가</strong> 추정 잔고(시총 대비 %)를 표기합니다. 음수(-)는 60거래일 누적 순매도 우위를 의미합니다.<br>
+        • 외국인 보유: 최신 거래일 외국인 보유수량 × 현재가 평가금액(억 원) 및 외국인 지분율(%) 기준입니다.<br>
+        • 20일 추정 평단가: 최근 {AVG_PRICE_DAYS}거래일 중 순매수 거래일의 <strong>순매수 거래대금 총합 ÷ 순매수 거래량 총합</strong>이며, 괄호(%)는 현재가 대비 괴리율((평단가−현재가)÷현재가×100)입니다.<br>
         • 최근 7일 추세: 7거래일 주가 변동률(%) 및 과거→최신 7거래일 기관 수급 블록(<span style="color:#dc2626;">■</span> 순매수 / <span style="color:#2563eb;">■</span> 순매도)<br>
-        • 데이터 출처: {payload['data_sources']['flow']} / {payload['data_sources']['consensus']}<br>
+        • 데이터 출처: {payload['data_sources']['flow']} / {payload['data_sources']['market_cap_foreign']} / {payload['data_sources']['consensus']}<br>
         • 본 리포트는 투자 참고용 자동 집계 자료이며, 최종 투자 판단의 책임은 본인에게 있습니다.
       </div>
     </div>
