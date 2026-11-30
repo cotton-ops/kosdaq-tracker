@@ -1016,6 +1016,157 @@
       color: var(--text);
     }
 
+    /* Institutional Holding TOP 10 Horizontal Bar Chart */
+    .chart-panel {
+      margin-top: 22px;
+    }
+
+    .hbar-container {
+      padding: 16px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hbar-row {
+      display: grid;
+      grid-template-columns: 240px minmax(180px, 1fr) 250px;
+      align-items: center;
+      gap: 14px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(38, 50, 72, 0.7);
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+      cursor: default;
+    }
+
+    .hbar-row:hover {
+      background: rgba(59, 130, 246, 0.1);
+      border-color: rgba(96, 165, 250, 0.45);
+      transform: translateX(2px);
+    }
+
+    .hbar-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .hbar-name-wrap {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .hbar-name-line {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hbar-stock-link {
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 13.5px;
+    }
+
+    .hbar-stock-link:hover {
+      color: #60a5fa;
+      text-decoration: underline;
+    }
+
+    .hbar-spec {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    .hbar-track {
+      position: relative;
+      height: 24px;
+      background: #0f172a;
+      border: 1px solid #263248;
+      border-radius: 7px;
+      overflow: hidden;
+    }
+
+    .hbar-fill {
+      height: 100%;
+      border-radius: 6px;
+      background: linear-gradient(90deg, #2563eb, #60a5fa);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      transition: width 0.35s ease;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 8px;
+      min-width: 6px;
+    }
+
+    .hbar-fill.top3-kosdaq {
+      background: linear-gradient(90deg, #e11d48, #fb7185);
+    }
+
+    .hbar-fill.top3-kospi {
+      background: linear-gradient(90deg, #0f766e, #2dd4bf);
+    }
+
+    .hbar-fill.std-kospi {
+      background: linear-gradient(90deg, #0d9488, #38bdf8);
+    }
+
+    .hbar-in-val {
+      font-size: 11px;
+      font-weight: 800;
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+    }
+
+    .hbar-right {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.3;
+    }
+
+    .hbar-val-main {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .hbar-val-ratio {
+      color: #93c5fd;
+      font-weight: 700;
+      font-size: 12px;
+      margin-left: 4px;
+    }
+
+    .hbar-val-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    @media (max-width: 900px) {
+      .hbar-row {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+      .hbar-right {
+        text-align: left;
+      }
+    }
+
     footer {
       margin-top: 22px;
       font-size: 12px;
@@ -1105,6 +1256,16 @@
             <tr><td colspan="13" class="empty-state">데이터를 불러오는 중입니다...</td></tr>
           </tbody>
         </table>
+      </div>
+    </section>
+
+    <section class="panel chart-panel" id="holdingChartPanel">
+      <div class="panel-head">
+        <div class="panel-title" id="holdingChartTitle">🏛️ 기관 보유금액 상위 1~10위 차트</div>
+        <div class="panel-caption" id="holdingChartCaption">시총 2,000억+ 섹터 전체 대상 · 최근 60거래일 기관 누적 순매수 추정 평가금액 기준 · 막대 호버 시 상세 정보</div>
+      </div>
+      <div class="hbar-container" id="holdingChartBody">
+        <div class="empty-state">기관 보유금액 차트를 불러오는 중입니다...</div>
       </div>
     </section>
 
@@ -1649,6 +1810,74 @@
         }
       });
 
+      // 기관 보유금액 TOP 10 가로 막대 차트 호버 리치 툴팁
+      const chartBody = document.getElementById("holdingChartBody");
+      if (chartBody) {
+        chartBody.addEventListener("mouseover", (e) => {
+          const rowEl = e.target.closest(".hbar-row");
+          if (!rowEl) return;
+          const name = rowEl.dataset.name || "";
+          const code = rowEl.dataset.code || "";
+          const rank = rowEl.dataset.rank || "";
+          const price = rowEl.dataset.price !== "" ? Number(rowEl.dataset.price) : null;
+          const chg = rowEl.dataset.chg !== "" ? Number(rowEl.dataset.chg) : null;
+          const mcap = rowEl.dataset.mcap !== "" ? Number(rowEl.dataset.mcap) : null;
+          const hold = rowEl.dataset.hold !== "" ? Number(rowEl.dataset.hold) : null;
+          const ratio = rowEl.dataset.ratio !== "" ? Number(rowEl.dataset.ratio) : null;
+          const avg = rowEl.dataset.avg !== "" ? Number(rowEl.dataset.avg) : null;
+          const gap = rowEl.dataset.gap !== "" ? Number(rowEl.dataset.gap) : null;
+          const frgn = rowEl.dataset.frgn !== "" ? Number(rowEl.dataset.frgn) : null;
+
+          const gapCls = gap !== null ? flowColorClass(gap) : "flat";
+          const gapStr = gap !== null ? `${gap > 0 ? "+" : ""}${gap.toFixed(1)}%` : "-";
+          const chgCls = chg !== null ? flowColorClass(chg) : "flat";
+
+          tooltip.innerHTML = `
+            <div class="tt-head">
+              <span>${rank}위 · ${name} (${code})</span>
+              <span class="${chgCls}">${fmtPctText(chg)}</span>
+            </div>
+            <div class="tt-row">
+              <span class="tt-label">현재가</span>
+              <span class="tt-val">${fmtPrice(price)}</span>
+            </div>
+            <div class="tt-row">
+              <span class="tt-label">시가총액</span>
+              <span class="tt-val">${mcap !== null ? Math.round(mcap).toLocaleString("ko-KR") + "억 원" : "-"}</span>
+            </div>
+            <div class="tt-row">
+              <span class="tt-label">기관 보유(60일 추정)</span>
+              <span class="tt-val up">${hold !== null ? hold.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "억 원" : "-"} ${ratio !== null ? "(" + ratio.toFixed(2) + "%)" : ""}</span>
+            </div>
+            <div class="tt-row">
+              <span class="tt-label">20일 추정 평단가</span>
+              <span class="tt-val">${avg !== null ? fmtPrice(avg) : "-"} <span class="${gapCls}">(${gapStr})</span></span>
+            </div>
+            <div class="tt-row">
+              <span class="tt-label">외국인 보유비율</span>
+              <span class="tt-val">${frgn !== null ? frgn.toFixed(2) + "%" : "-"}</span>
+            </div>
+          `;
+          tooltip.classList.add("visible");
+          positionTooltip(e);
+        });
+
+        chartBody.addEventListener("mousemove", (e) => {
+          if (!tooltip.classList.contains("visible")) return;
+          if (!e.target.closest(".hbar-row")) {
+            tooltip.classList.remove("visible");
+            return;
+          }
+          positionTooltip(e);
+        });
+
+        chartBody.addEventListener("mouseout", (e) => {
+          if (e.target.closest(".hbar-row") && !e.relatedTarget?.closest?.(".hbar-row")) {
+            tooltip.classList.remove("visible");
+          }
+        });
+      }
+
       // 행 클릭 시 아코디언 토글 (종목명 외부 링크 클릭은 제외)
       tbody.addEventListener("click", (e) => {
         if (e.target.closest("a.stock-link")) return;
@@ -1915,6 +2144,102 @@
       }).join("");
     }
 
+    function renderHoldingChart() {
+      const mData = getActiveMarketData();
+      const marketKey = mData.key || activeMarket;
+      const marketName = mData.name || marketKey;
+      const sec = mData.sectors[activeSector];
+      const titleEl = document.getElementById("holdingChartTitle");
+      const captionEl = document.getElementById("holdingChartCaption");
+      const bodyEl = document.getElementById("holdingChartBody");
+      if (!bodyEl || !sec) return;
+
+      const list = (sec.inst_holding_top10 || []).slice(0, 10);
+      const totalPositive = Number(sec.inst_holding_total_count || list.length);
+      const tradeDate = appData?.latest_trade_date || "-";
+
+      titleEl.textContent = `🏛️ [${marketName} · ${activeSector}] 기관 보유금액 상위 1~${list.length}위 차트 (${tradeDate} 기준)`;
+      captionEl.textContent = `시총 2,000억+ 섹터 전체 대상 (양수 ${totalPositive}종목 중 TOP ${list.length}) · 최근 60거래일 기관 누적 순매수 추정 평가금액 기준 · 호버 시 상세 툴팁`;
+
+      if (!list.length) {
+        bodyEl.innerHTML = `<div class="empty-state">기준 거래일 현재 해당 섹터(시총 2,000억+)에서 기관 보유평가금액(60거래일 누적 순매수 추정) 양수 종목이 없습니다.</div>`;
+        return;
+      }
+
+      const maxHold = Math.max(...list.map((it) => Number(it.inst_holding_eok || 0)), 1);
+
+      bodyEl.innerHTML = list.map((item, idx) => {
+        const rk = Number(item.rank || (idx + 1));
+        const holdEok = Number(item.inst_holding_eok || 0);
+        const pctWidth = Math.max(4, Math.min(100, (holdEok / maxHold) * 100));
+        const holdText = holdEok >= 1000
+          ? `${Math.round(holdEok).toLocaleString("ko-KR")}억 원`
+          : `${holdEok.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}억 원`;
+        const ratioText = item.inst_holding_ratio !== null && item.inst_holding_ratio !== undefined
+          ? `${Number(item.inst_holding_ratio).toFixed(2)}%`
+          : "-";
+
+        let avgSub = "평단 -";
+        if (item.inst_avg_price_20d !== null && item.inst_avg_price_20d !== undefined) {
+          const g = item.inst_avg_gap_pct;
+          const gHtml = (g !== null && g !== undefined)
+            ? ` <span class="${flowColorClass(g)}" style="font-weight:700;">(${g > 0 ? "+" : ""}${Number(g).toFixed(1)}%)</span>`
+            : "";
+          avgSub = `평단 ${fmtPrice(item.inst_avg_price_20d)}${gHtml}`;
+        }
+        const frgnSub = item.frgn_holding_ratio !== null && item.frgn_holding_ratio !== undefined
+          ? ` · 외인 ${Number(item.frgn_holding_ratio).toFixed(1)}%`
+          : "";
+
+        let barCls = "";
+        if (rk <= 3) {
+          barCls = marketKey === "KOSPI" ? "top3-kospi" : "top3-kosdaq";
+        } else if (marketKey === "KOSPI") {
+          barCls = "std-kospi";
+        }
+
+        const naverUrl = `https://finance.naver.com/item/main.naver?code=${item.code}`;
+        const insideLabel = pctWidth >= 26 ? `<span class="hbar-in-val">${holdText}</span>` : "";
+
+        return `
+          <div class="hbar-row"
+            data-rank="${rk}"
+            data-name="${item.name}"
+            data-code="${item.code}"
+            data-price="${item.current_price ?? ""}"
+            data-chg="${item.change_pct ?? ""}"
+            data-mcap="${item.market_cap_eok ?? ""}"
+            data-hold="${holdEok}"
+            data-ratio="${item.inst_holding_ratio ?? ""}"
+            data-avg="${item.inst_avg_price_20d ?? ""}"
+            data-gap="${item.inst_avg_gap_pct ?? ""}"
+            data-frgn="${item.frgn_holding_ratio ?? ""}"
+          >
+            <div class="hbar-meta">
+              ${renderRankBadge(rk)}
+              <div class="hbar-name-wrap">
+                <div class="hbar-name-line">
+                  <a class="hbar-stock-link" href="${naverUrl}" target="_blank" rel="noopener noreferrer">${item.name}</a>
+                  <span class="stock-code">${item.code}</span>
+                </div>
+                ${item.specialty ? `<div class="hbar-spec">${item.specialty}</div>` : ""}
+              </div>
+            </div>
+            <div class="hbar-track">
+              <div class="hbar-fill ${barCls}" style="width:${pctWidth.toFixed(1)}%;">${insideLabel}</div>
+            </div>
+            <div class="hbar-right">
+              <div>
+                <span class="hbar-val-main">${holdText}</span>
+                <span class="hbar-val-ratio">/ ${ratioText}</span>
+              </div>
+              <div class="hbar-val-sub">${avgSub}${frgnSub}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
     function selectMarket(marketKey) {
       const map = getMarketsMap();
       if (!map[marketKey]) return;
@@ -1931,6 +2256,7 @@
       renderKpis();
       renderTabs();
       renderTable();
+      renderHoldingChart();
     }
 
     function selectSector(sectorName) {
@@ -1941,6 +2267,7 @@
       renderKpis();
       renderTabs();
       renderTable();
+      renderHoldingChart();
     }
 
     function initDashboard(data) {
@@ -1986,6 +2313,7 @@
       renderKpis();
       renderTabs();
       renderTable();
+      renderHoldingChart();
     }
 
     async function loadData() {

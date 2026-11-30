@@ -1387,6 +1387,95 @@ def analyze_stock_detail(
         return None
 
 
+def analyze_stock_inst_holding_fast(
+    stock_meta: dict[str, Any],
+    use_pykrx_flow: bool,
+    pykrx_end_ymd: str | None,
+    today_ymd: str,
+) -> dict[str, Any] | None:
+    """기관 보유금액 TOP 10 집계용 경량 60거래일 수급·평단가·외국인 지분율 조회 (1회 API 호출)."""
+    market = stock_meta["market"]
+    code = stock_meta["code"]
+    name = stock_meta.get("name") or code
+    current_price = stock_meta.get("current_price")
+    change_pct = stock_meta.get("change_pct")
+    market_cap_eok = stock_meta.get("market_cap_eok")
+    if current_price is None or current_price <= 0 or market_cap_eok is None or market_cap_eok < MIN_MARKET_CAP_EOK:
+        return None
+
+    session = _get_session()
+    try:
+        flow_records: list[dict[str, Any]] = []
+        if use_pykrx_flow and pykrx_end_ymd:
+            try:
+                flow_records = fetch_pykrx_investor_daily(code, pykrx_end_ymd)
+            except Exception:
+                flow_records = []
+
+        if not flow_records:
+            url = f"https://m.stock.naver.com/api/stock/{code}/trend?pageSize={INST_HOLDING_DAYS}&bizdate={today_ymd}"
+            resp = session.get(url, headers=HEADERS, timeout=10)
+            if resp.status_code != 200 or not resp.text.strip():
+                return None
+            trend_list = resp.json()
+            if not isinstance(trend_list, list) or not trend_list:
+                return None
+            for item in trend_list:
+                ymd_compact = str(item.get("bizdate", "")).strip()
+                if len(ymd_compact) != 8:
+                    continue
+                inst_vol = parse_number(item.get("organPureBuyQuant"))
+                if inst_vol is None:
+                    continue
+                cp = parse_number(item.get("closePrice")) or current_price
+                frgn_hold_ratio = parse_float(item.get("foreignerHoldRatio"))
+                flow_records.append(
+                    {
+                        "date": f"{ymd_compact[:4]}-{ymd_compact[4:6]}-{ymd_compact[6:8]}",
+                        "inst_vol": inst_vol,
+                        "inst_val_krw": inst_vol * cp,
+                        "close_price": cp,
+                        "frgn_hold_ratio": round(frgn_hold_ratio, 2) if frgn_hold_ratio is not None else None,
+                    }
+                )
+
+        if not flow_records:
+            return None
+
+        recent_60 = flow_records[:INST_HOLDING_DAYS]
+        inst_holding_days = len(recent_60)
+        inst_60d_net_vol = sum(int(r["inst_vol"]) for r in recent_60)
+        inst_holding_eok = round((inst_60d_net_vol * current_price) / 1e8, 1)
+        inst_holding_ratio = (
+            round((inst_holding_eok / market_cap_eok) * 100.0, 2)
+            if market_cap_eok > 0
+            else None
+        )
+        inst_avg_price_20d, inst_avg_gap_pct, inst_buy_days_20d = calc_20d_avg_price(
+            flow_records, "inst_vol", "inst_val_krw", current_price, AVG_PRICE_DAYS
+        )
+        frgn_holding_ratio = flow_records[0].get("frgn_hold_ratio")
+        return {
+            "market": market,
+            "code": code,
+            "name": name,
+            "current_price": current_price,
+            "change_pct": change_pct,
+            "market_cap_eok": market_cap_eok,
+            "inst_holding_eok": inst_holding_eok,
+            "inst_holding_ratio": inst_holding_ratio,
+            "inst_holding_shares": inst_60d_net_vol,
+            "inst_holding_days": inst_holding_days,
+            "inst_holding_basis": f"최근 {inst_holding_days}거래일 기관 누적 순매수 추정(현재가 평가)",
+            "inst_avg_price_20d": inst_avg_price_20d,
+            "inst_avg_gap_pct": inst_avg_gap_pct,
+            "inst_buy_days_20d": inst_buy_days_20d,
+            "frgn_holding_ratio": frgn_holding_ratio,
+        }
+    except Exception:
+        return None
+
+
 def collect_all_sectors() -> dict[str, Any]:
     now = datetime.datetime.now(KST)
     today_ymd = now.strftime("%Y%m%d")
@@ -1451,6 +1540,96 @@ def collect_all_sectors() -> dict[str, Any]:
     latest_trade_dates: list[str] = [
         d["latest_trade_date"] for d in detail_by_code.values() if d.get("latest_trade_date")
     ]
+
+    # 5. 별도 집계: 각 시장·섹터별 시총 2,000억+ 전체 종목 대상 '기관 보유평가금액 상위 1~10위' 산출
+    holding_sector_cands: dict[str, dict[str, list[dict[str, Any]]]] = {
+        m: {s: [] for s in SECTOR_ORDER} for m in MARKET_ORDER
+    }
+    seen_in_holding_sector: dict[tuple[str, str], set[str]] = {
+        (m, s): set() for m in MARKET_ORDER for s in SECTOR_ORDER
+    }
+
+    # 5-1. 기존 5일 연속 통과 및 보완 분류 종목 포함
+    for mkt in MARKET_ORDER:
+        for sector in SECTOR_ORDER:
+            for item in classified[mkt][sector]:
+                c = item["code"]
+                if c not in seen_in_holding_sector[(mkt, sector)]:
+                    seen_in_holding_sector[(mkt, sector)].add(c)
+                    holding_sector_cands[mkt][sector].append(item)
+
+    # 5-2. 시총 2,000억+ 전체 종목 중 네이버 업종·테마 카탈로그에 매핑된 모든 7대 섹터 종목 포함
+    for s_meta in all_stocks:
+        code = s_meta["code"]
+        mkt = s_meta["market"]
+        sec_map = code_sector_tags.get(code)
+        if not sec_map:
+            continue
+        ind_name = code_industry_name.get(code)
+        for sector, tags in sec_map.items():
+            if sector not in holding_sector_cands[mkt]:
+                continue
+            if code in seen_in_holding_sector[(mkt, sector)]:
+                continue
+            seen_in_holding_sector[(mkt, sector)].add(code)
+            holding_sector_cands[mkt][sector].append(
+                {
+                    **s_meta,
+                    "sector": sector,
+                    "specialty": format_auto_specialty(tags, ind_name),
+                }
+            )
+
+    # 이미 정밀 수집된 종목은 재사용하고, 나머지 섹터 소속 종목만 경량 60일 보유현황 병렬 수집
+    holding_metrics_by_code: dict[str, dict[str, Any]] = {}
+    for code, det in detail_by_code.items():
+        holding_metrics_by_code[code] = {
+            "market": det["market"],
+            "code": det["code"],
+            "name": det["name"],
+            "current_price": det["current_price"],
+            "change_pct": det["change_pct"],
+            "market_cap_eok": det["market_cap_eok"],
+            "inst_holding_eok": det["inst_holding_eok"],
+            "inst_holding_ratio": det["inst_holding_ratio"],
+            "inst_holding_shares": det["inst_holding_shares"],
+            "inst_holding_days": det["inst_holding_days"],
+            "inst_holding_basis": det["inst_holding_basis"],
+            "inst_avg_price_20d": det["inst_avg_price_20d"],
+            "inst_avg_gap_pct": det["inst_avg_gap_pct"],
+            "inst_buy_days_20d": det["inst_buy_days_20d"],
+            "frgn_holding_ratio": det["frgn_holding_ratio"],
+        }
+
+    missing_holding_metas: dict[str, dict[str, Any]] = {}
+    for mkt in MARKET_ORDER:
+        for sector in SECTOR_ORDER:
+            for item in holding_sector_cands[mkt][sector]:
+                c = item["code"]
+                if c not in holding_metrics_by_code and c not in missing_holding_metas:
+                    missing_holding_metas[c] = item
+
+    if missing_holding_metas:
+        logger.info(
+            "섹터별 기관 보유금액 TOP 10 집계용 추가 %d개 종목 60거래일 보유현황 수집 시작...",
+            len(missing_holding_metas),
+        )
+        with ThreadPoolExecutor(max_workers=20) as executor:
+            fmap = {
+                executor.submit(
+                    analyze_stock_inst_holding_fast,
+                    meta,
+                    use_pykrx_flow,
+                    pykrx_end_ymd,
+                    today_ymd,
+                ): code
+                for code, meta in missing_holding_metas.items()
+            }
+            for fut in as_completed(fmap):
+                res = fut.result()
+                if res is not None:
+                    holding_metrics_by_code[res["code"]] = res
+
     markets_payload: dict[str, Any] = {}
     all_unique_streak: set[str] = set()
     all_unique_double: set[str] = set()
@@ -1488,6 +1667,33 @@ def collect_all_sectors() -> dict[str, Any]:
                 for idx, it in enumerate(enriched_items[:MAX_CONSECUTIVE_TOP_N], start=1)
             ]
 
+            # 별도 집계: 섹터 내 시총 2,000억+ 전체 종목 중 기관 보유평가금액(억 원) 내림차순 상위 1~10위
+            holding_candidates: list[dict[str, Any]] = []
+            for cand in holding_sector_cands[mkt][sector]:
+                hm = holding_metrics_by_code.get(cand["code"])
+                if hm is None:
+                    continue
+                hold_eok = hm.get("inst_holding_eok")
+                if hold_eok is None or hold_eok <= 0:
+                    continue
+                holding_candidates.append(
+                    {
+                        **hm,
+                        "sector": sector,
+                        "specialty": cand.get("specialty") or "",
+                    }
+                )
+            holding_candidates.sort(
+                key=lambda x: (
+                    -(x.get("inst_holding_eok") or 0.0),
+                    -(x.get("market_cap_eok") or 0.0),
+                )
+            )
+            inst_holding_top10 = [
+                {**it, "rank": idx}
+                for idx, it in enumerate(holding_candidates[:MAX_CONSECUTIVE_TOP_N], start=1)
+            ]
+
             double_buy_cnt = sum(1 for it in top10_stocks if it["is_double_buy_streak"])
             for it in top10_stocks:
                 m_unique_streak.add(it["code"])
@@ -1505,14 +1711,18 @@ def collect_all_sectors() -> dict[str, Any]:
                 "double_buy_count": double_buy_cnt,
                 "consecutive_stocks": top10_stocks,
                 "top_5d_stocks": top10_stocks,
+                "inst_holding_total_count": len(holding_candidates),
+                "inst_holding_top10": inst_holding_top10,
             }
             logger.info(
-                "[%s] 섹터 [%s]: 시총2000억+&5일+ %d종목 -> 기관순매수순 TOP %d종목 저장 (쌍끌이 %d종목)",
+                "[%s] 섹터 [%s]: 5일+ TOP %d종목 (전체 %d, 쌍끌이 %d) | 기관보유 TOP %d종목 (양수 %d)",
                 mkt,
                 sector,
-                total_matched,
                 len(top10_stocks),
+                total_matched,
                 double_buy_cnt,
+                len(inst_holding_top10),
+                len(holding_candidates),
             )
 
         m_passed_total = sum(1 for x in passed_stocks if x["market"] == mkt)
@@ -1790,6 +2000,7 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
 
     market_summary_chips: list[str] = []
     market_sections: list[str] = []
+    holding_market_sections: list[str] = []
 
     for m_key in market_order:
         m_data = markets_map[m_key]
@@ -1962,6 +2173,124 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
             """
         )
 
+        # 하단 별도 섹션용: 시장·섹터별 기관 보유금액 TOP 10 CSS 가로 막대 바 블록
+        holding_sector_blocks: list[str] = []
+        bar_primary = "#2563eb" if m_key == "KOSDAQ" else "#0d9488"
+        bar_top3 = "#dc2626" if m_key == "KOSDAQ" else "#0f766e"
+        for sector in m_data["sector_order"]:
+            sec = m_data["sectors"][sector]
+            h_list = (sec.get("inst_holding_top10") or [])[:MAX_CONSECUTIVE_TOP_N]
+            if not h_list:
+                continue
+            max_hold = max(float(it.get("inst_holding_eok") or 0.0) for it in h_list) or 1.0
+            h_rows_html: list[str] = []
+            for idx, item in enumerate(h_list):
+                rk = int(item.get("rank") or (idx + 1))
+                hold_eok = float(item.get("inst_holding_eok") or 0.0)
+                hold_ratio = item.get("inst_holding_ratio")
+                ratio_str = f"{hold_ratio:.2f}%" if hold_ratio is not None else "-"
+                bar_pct = max(4.0, min(100.0, (hold_eok / max_hold) * 100.0))
+                bar_col = bar_top3 if rk <= 3 else bar_primary
+                avg_p = item.get("inst_avg_price_20d")
+                avg_g = item.get("inst_avg_gap_pct")
+                if avg_p is not None:
+                    if avg_g is not None:
+                        g_sign = "+" if avg_g > 0 else ""
+                        g_col = "#dc2626" if avg_g > 0 else ("#2563eb" if avg_g < 0 else "#64748b")
+                        avg_html = f'{avg_p:,}원 <span style="color:{g_col};font-weight:700;">({g_sign}{avg_g:.1f}%)</span>'
+                    else:
+                        avg_html = f"{avg_p:,}원"
+                else:
+                    avg_html = '<span style="color:#94a3b8;">-</span>'
+                frgn_r = item.get("frgn_holding_ratio")
+                frgn_str = f"{frgn_r:.2f}%" if frgn_r is not None else "-"
+                naver_url = f"https://finance.naver.com/item/main.naver?code={item['code']}"
+                row_bg = "#ffffff" if idx % 2 == 0 else "#f8fafc"
+                hold_str = f"{hold_eok:,.0f}억" if hold_eok >= 1000 else f"{hold_eok:,.1f}억"
+
+                h_rows_html.append(
+                    f"""
+                    <tr style="background:{row_bg};">
+                      <td style="padding:6px 6px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{fmt_rank_html(rk)}</td>
+                      <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;white-space:nowrap;font-weight:600;">
+                        <a href="{naver_url}" style="color:#0f172a;text-decoration:none;">{item['name']}</a>
+                        <span style="color:#64748b;font-weight:400;font-size:10px;">({item['code']})</span>
+                      </td>
+                      <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;width:32%;min-width:140px;">
+                        <div style="background:#e2e8f0;border-radius:4px;height:11px;width:100%;overflow:hidden;">
+                          <div style="background:{bar_col};height:11px;width:{bar_pct:.1f}%;border-radius:4px;"></div>
+                        </div>
+                      </td>
+                      <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;font-weight:700;color:#0f172a;">
+                        {hold_str} <span style="color:#475569;font-weight:600;font-size:10.5px;">/ {ratio_str}</span>
+                      </td>
+                      <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;color:#334155;">{fmt_market_cap(item.get('market_cap_eok'))}</td>
+                      <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">{avg_html}</td>
+                      <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;color:#475569;">{frgn_str}</td>
+                    </tr>
+                    """
+                )
+
+            holding_sector_blocks.append(
+                f"""
+                <div style="margin-bottom:20px;">
+                  <div style="margin-bottom:6px;">
+                    <span style="display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;background:{theme['tag_bg']};color:{theme['tag_fg']};margin-right:6px;">{m_data['name']}</span>
+                    <span style="font-size:14.5px;font-weight:700;color:#0f172a;">📊 {sector} · 기관 보유금액 상위 1~{len(h_list)}위</span>
+                  </div>
+                  <div style="overflow-x:auto;">
+                    <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #cbd5e1;font-size:11px;">
+                      <thead>
+                        <tr style="background:#334155;color:#f8fafc;">
+                          <th style="padding:7px 6px;text-align:center;width:48px;">순위</th>
+                          <th style="padding:7px 8px;text-align:left;">종목명(코드)</th>
+                          <th style="padding:7px 8px;text-align:left;">기관 보유금액 분포 (최근 60거래일 추정)</th>
+                          <th style="padding:7px 8px;text-align:right;">보유금액 / 시총비율</th>
+                          <th style="padding:7px 8px;text-align:right;">시총</th>
+                          <th style="padding:7px 8px;text-align:right;">20일 평단가(수익률)</th>
+                          <th style="padding:7px 8px;text-align:right;">외인 지분율</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {''.join(h_rows_html)}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                """
+            )
+
+        if holding_sector_blocks:
+            holding_market_sections.append(
+                f"""
+                <div style="margin-bottom:24px;">
+                  <div style="font-size:15.5px;font-weight:800;color:#0f172a;padding:8px 12px;background:#f1f5f9;border-left:4px solid {theme['accent_border']};border-radius:4px;margin-bottom:14px;">
+                    {m_label} 7대 섹터 기관 보유금액 TOP 10
+                  </div>
+                  {''.join(holding_sector_blocks)}
+                </div>
+                """
+            )
+
+    holding_overview_html = (
+        f"""
+        <div style="margin-bottom:30px;border:1px solid #cbd5e1;border-top:4px solid #6366f1;border-radius:10px;overflow:hidden;">
+          <div style="background:linear-gradient(135deg,#1e1b4b,#4338ca);padding:14px 18px;color:#ffffff;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#c7d2fe;">SECTION 3 · INSTITUTIONAL HOLDING AMOUNT TOP 10 CHART</div>
+            <div style="font-size:19px;font-weight:800;margin-top:2px;">코스닥 · 코스피 7대 섹터별 기관 보유금액 상위 1~10위</div>
+            <div style="font-size:12px;color:#e0e7ff;margin-top:4px;">
+              시총 2,000억 원 이상 섹터 전체 종목 대상 (5일 연속 여부 무관) · 기준 거래일 최근 60거래일 기관 누적 순매수 추정 평가금액 기준
+            </div>
+          </div>
+          <div style="padding:18px 18px 6px;background:#ffffff;">
+            {''.join(holding_market_sections)}
+          </div>
+        </div>
+        """
+        if holding_market_sections
+        else ""
+    )
+
     return f"""<!DOCTYPE html>
 <html lang="ko">
 <head><meta charset="utf-8"></head>
@@ -1993,6 +2322,8 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
       </div>
 
       {''.join(market_sections)}
+
+      {holding_overview_html}
 
       <div style="margin-top:20px;padding-top:14px;border-top:1px solid #e2e8f0;font-size:11.5px;color:#64748b;line-height:1.65;">
         • <strong>필터 및 순위 기준</strong>: 코스닥·코스피 상장 보통주 중 <strong>시가총액 2,000억 원 이상</strong> 종목을 1차 사전 필터링(스팩·리츠·우선주 제외)한 뒤, <strong>기관 5거래일 이상 연속 순매수</strong> 종목을 7대 섹터로 자동 분류해 <strong>기관 누적 순매수 금액순(동률 시 시가총액순) 상위 1~10위</strong>를 출력합니다.<br>
