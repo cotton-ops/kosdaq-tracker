@@ -371,7 +371,7 @@ def calc_20d_avg_price(
     current_price: int,
     window: int = AVG_PRICE_DAYS,
 ) -> tuple[int | None, float | None, int]:
-    """최근 20거래일 중 순매수 거래일의 '순매수 거래대금 총합 ÷ 순매수 거래량 총합'으로 추정 평단가 및 현재가 대비 괴리율(%) 계산."""
+    """최근 20거래일 중 순매수 거래일의 '순매수 거래대금 총합 ÷ 순매수 거래량 총합'으로 추정 평단가 및 평단가 대비 수익률(괴리율, %) 계산."""
     recent = flow_records[:window]
     buy_days = [r for r in recent if (r.get(vol_key) or 0) > 0 and (r.get(val_key) or 0) > 0]
     if not buy_days:
@@ -382,8 +382,8 @@ def calc_20d_avg_price(
         return None, None, 0
     avg_price = int(round(total_val / total_vol))
     gap_pct = (
-        round(((avg_price - current_price) / current_price) * 100.0, 2)
-        if current_price and current_price > 0
+        round(((current_price - avg_price) / avg_price) * 100.0, 2)
+        if current_price and current_price > 0 and avg_price > 0
         else None
     )
     return avg_price, gap_pct, len(buy_days)
@@ -1999,7 +1999,7 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
         • 수급 표기 기준: <span style="color:#dc2626;font-weight:600;">빨간색 = 순매수</span> / <span style="color:#2563eb;font-weight:600;">파란색 = 순매도</span> · 🔥 쌍끌이 = 동일 기간 기관과 외국인이 모두 순매수<br>
         • 기관 보유(60일추정): KRX는 기관 총보유잔고를 비공개하므로 <strong>최근 {INST_HOLDING_DAYS}거래일 기관 누적 순매수 수량 × 현재가</strong> 추정 잔고(시총 대비 %)를 표기합니다. 음수(-)는 60거래일 누적 순매도 우위를 의미합니다.<br>
         • 외국인 보유: 최신 거래일 외국인 보유수량 × 현재가 평가금액(억 원) 및 외국인 지분율(%) 기준입니다.<br>
-        • 20일 추정 평단가: 최근 {AVG_PRICE_DAYS}거래일 중 순매수 거래일의 <strong>순매수 거래대금 총합 ÷ 순매수 거래량 총합</strong>이며, 괄호(%)는 현재가 대비 괴리율((평단가−현재가)÷현재가×100)입니다.<br>
+        • 20일 추정 평단가: 최근 {AVG_PRICE_DAYS}거래일 중 순매수 거래일의 <strong>순매수 거래대금 총합 ÷ 순매수 거래량 총합</strong>이며, 괄호(%)는 평단가 대비 수익률((현재가−평단가)÷평단가×100, 수익 시 빨간색 / 손실 시 파란색)입니다.<br>
         • 최근 7일 추세: 7거래일 주가 변동률(%) 및 과거→최신 7거래일 기관 수급 블록(<span style="color:#dc2626;">■</span> 순매수 / <span style="color:#2563eb;">■</span> 순매도)<br>
         • 데이터 출처: {payload['data_sources']['flow']} / {payload['data_sources']['market_cap_foreign']} / {payload['data_sources']['classification']} / {payload['data_sources']['consensus']}<br>
         • 본 리포트는 투자 참고용 자동 집계 자료이며, 최종 투자 판단의 책임은 본인에게 있습니다.
