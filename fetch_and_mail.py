@@ -1959,9 +1959,44 @@ def fmt_7d_trend_html(daily_trend: list[dict[str, Any]], price_change_7d_pct: fl
     return f'<div style="line-height:1.25;">{pct_html}{blocks_html}</div>'
 
 
+def get_report_session_info(updated_at: str | None = None) -> dict[str, str]:
+    """현재 KST 시각(오전/오후) 기준으로 오전 중간 리포트(11:28) / 장마감 리포트(15:28) 말머리와 기준 시각 표기를 반환합니다."""
+    dt: datetime.datetime
+    if updated_at:
+        try:
+            dt = datetime.datetime.strptime(updated_at, "%Y-%m-%d %H:%M:%S").replace(tzinfo=KST)
+        except ValueError:
+            dt = datetime.datetime.now(KST)
+    else:
+        dt = datetime.datetime.now(KST)
+
+    # 11:28 KST 스케줄(GitHub Actions 소폭 지연 포함 13시 미만) -> 오전 중간 리포트, 15:28 KST(13시 이후) -> 장마감 리포트
+    is_morning = dt.hour < 13
+    ampm = "오전" if dt.hour < 12 else "오후"
+    hour_12 = dt.hour if 1 <= dt.hour <= 12 else (12 if dt.hour == 0 else dt.hour - 12)
+    time_ko = f"{ampm} {hour_12}:{dt.strftime('%M')} KST"
+
+    if is_morning:
+        return {
+            "prefix": "[오전 중간 리포트]",
+            "session_label": "오전 중간 집계",
+            "time_display": f"{dt.strftime('%Y-%m-%d')} {time_ko} (장중 중간 집계)",
+            "badge_bg": "#fef3c7",
+            "badge_fg": "#92400e",
+        }
+    return {
+        "prefix": "[장마감 리포트]",
+        "session_label": "장마감 집계",
+        "time_display": f"{dt.strftime('%Y-%m-%d')} {time_ko} (장마감 집계)",
+        "badge_bg": "#dbeafe",
+        "badge_fg": "#1e40af",
+    }
+
+
 def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
     updated_at = payload["updated_at"]
     trade_date = payload["latest_trade_date"]
+    session_info = get_report_session_info(updated_at)
     total_scanned = payload["summary"].get("total_scanned", payload["summary"].get("total_tracked", 0))
     total_passed_all = payload["summary"].get("total_passed_5d_all", 0)
     total_cnt = payload["summary"]["total_consecutive_5d"]
@@ -2297,15 +2332,18 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
 <body style="margin:0;padding:20px;background:#f1f5f9;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:#0f172a;">
   <div style="max-width:1380px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">
     <div style="background:linear-gradient(135deg,#0f172a,#1e3a8a);padding:24px 28px;color:#ffffff;">
-      <div style="font-size:12px;letter-spacing:0.06em;color:#93c5fd;font-weight:600;">KOSDAQ &amp; KOSPI FULL-MARKET SCAN · INSTITUTIONAL FLOW TOP 10 REPORT</div>
-      <h1 style="margin:6px 0 8px;font-size:22px;line-height:1.3;">코스닥 · 코스피 7대 섹터 기관·외국인 수급 리포트</h1>
+      <div style="margin-bottom:6px;">
+        <span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:{session_info['badge_bg']};color:{session_info['badge_fg']};margin-right:8px;">{session_info['prefix']}</span>
+        <span style="font-size:12px;letter-spacing:0.06em;color:#93c5fd;font-weight:600;">KOSDAQ &amp; KOSPI FULL-MARKET SCAN · INSTITUTIONAL FLOW TOP 10 REPORT</span>
+      </div>
+      <h1 style="margin:6px 0 8px;font-size:22px;line-height:1.3;">{session_info['prefix']} 코스닥 · 코스피 7대 섹터 기관·외국인 수급 리포트</h1>
       <div style="font-size:12.5px;color:#fde047;font-weight:700;margin-bottom:6px;">[시총 2,000억 원 이상 · 기관 5거래일 연속 순매수 · 기관 순매수 금액순 (동률 시 시총순) TOP 10]</div>
       <div style="font-size:13px;color:#cbd5e1;">
         기준 거래일: <strong>{trade_date}</strong> &nbsp;|&nbsp;
+        기준 시각: <strong style="color:#ffffff;">{session_info['time_display']}</strong> &nbsp;|&nbsp;
         시총 2,000억+ 스캔: <strong>{total_scanned:,}종목</strong> (5일+ 연속 {total_passed_all}종목) &nbsp;|&nbsp;
         7섹터 TOP10: <strong style="color:#fde047;">{total_cnt}종목</strong> &nbsp;|&nbsp;
-        쌍끌이: <strong style="color:#fca5a5;">🔥 {total_double}종목</strong> &nbsp;|&nbsp;
-        갱신: {updated_at} KST
+        쌍끌이: <strong style="color:#fca5a5;">🔥 {total_double}종목</strong>
       </div>
       <div style="margin-top:8px;">
         {''.join(market_summary_chips)}
@@ -2354,6 +2392,7 @@ def send_gmail_report(payload: dict[str, Any]) -> None:
         )
 
     trade_date = payload["latest_trade_date"]
+    session_info = get_report_session_info(payload.get("updated_at"))
     markets_map = payload.get("markets") or {}
     kq_sum = (markets_map.get("KOSDAQ") or {}).get("summary") or payload["summary"]
     ks_sum = (markets_map.get("KOSPI") or {}).get("summary") or {}
@@ -2363,7 +2402,7 @@ def send_gmail_report(payload: dict[str, Any]) -> None:
     ks_db = ks_sum.get("total_double_buy", 0)
 
     subject = (
-        f"[코스닥·코스피 수급 TOP10] {trade_date} | 시총2천억+ "
+        f"{session_info['prefix']} [코스닥·코스피 수급 TOP10] {trade_date} | 시총2천억+ "
         f"코스닥 {kq_cnt}종목(🔥{kq_db}) · 코스피 {ks_cnt}종목(🔥{ks_db})"
     )
 
@@ -2373,13 +2412,13 @@ def send_gmail_report(payload: dict[str, Any]) -> None:
     msg["To"] = recipient
 
     plain_text = (
-        f"코스닥·코스피 7대 섹터 기관·외국인 수급 리포트 ({trade_date})\n"
+        f"{session_info['prefix']} 코스닥·코스피 7대 섹터 기관·외국인 수급 리포트 ({trade_date})\n"
         f"[시총 2,000억 원 이상 · 기관 5거래일 연속 순매수 · 기관 순매수 금액순 (동률 시 시총순) TOP 10]\n"
+        f"- 기준 시각: {session_info['time_display']}\n"
         f"- 시총 2,000억+ 스캔: {payload['summary'].get('total_scanned', 0):,}종목 중 5일+ 연속 {payload['summary'].get('total_passed_5d_all', 0)}종목\n"
         f"- 코스닥(KOSDAQ): 7섹터 TOP10 {kq_cnt}종목 (쌍끌이 {kq_db}종목)\n"
         f"- 코스피(KOSPI): 7섹터 TOP10 {ks_cnt}종목 (쌍끌이 {ks_db}종목)\n"
         f"대시보드: {dashboard_url}\n"
-        f"업데이트: {payload['updated_at']} KST\n"
     )
     html_body = build_email_html(payload, dashboard_url)
 
