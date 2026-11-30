@@ -1783,8 +1783,10 @@
       const colFrgnCum = document.getElementById("colFrgnCum");
       const tbody = document.getElementById("tableBody");
 
-      const consecList = sec.consecutive_stocks || [];
-      const top5List = sec.top_5d_stocks || [];
+      const maxRank = Number(sec.max_display_rank || appData?.max_display_rank || 10);
+      const consecList = (sec.consecutive_stocks || []).slice(0, maxRank);
+      const top5List = (sec.top_5d_stocks || []).slice(0, maxRank);
+      const totalConsec = Number(sec.consecutive_total_count || consecList.length);
 
       let rows = [];
       let isFallback = false;
@@ -1823,7 +1825,7 @@
         const aFallback = getSortValue(a, "inst_amt", isFallback) ?? -Infinity;
         const bFallback = getSortValue(b, "inst_amt", isFallback) ?? -Infinity;
         return bFallback - aFallback;
-      });
+      }).slice(0, maxRank);
 
       document.getElementById("modeConsecutive").classList.toggle("active", viewMode === "consecutive");
       document.getElementById("modeTop5").classList.toggle("active", viewMode === "top5");
@@ -1837,11 +1839,14 @@
       const sortLabel = `${SORT_LABELS[sortKey] || "기관 누적 순매수 금액"} ${sortDir === "desc" ? "높은 순" : "낮은 순"}`;
 
       if (!isFallback) {
-        titleEl.textContent = `[${marketName} · ${activeSector}] 기관 5거래일+ 연속 순매수 종목 (${rows.length}건${doubleOnly ? " · 쌍끌이 필터" : ""})`;
-        captionEl.textContent = `현재 정렬: ${sortLabel} · 종목 행 클릭 시 보유현황 및 7거래일 상세 펼치기`;
+        const countLabel = (!doubleOnly && totalConsec > rows.length)
+          ? `상위 ${rows.length}위 / 전체 ${totalConsec}건`
+          : `${rows.length}건 · TOP ${maxRank}`;
+        titleEl.textContent = `[${marketName} · ${activeSector}] 기관 5거래일+ 연속 순매수 종목 (${countLabel}${doubleOnly ? " · 쌍끌이 필터" : ""})`;
+        captionEl.textContent = `기관 누적 순매수 금액 상위 ${maxRank}위까지 표시 · 현재 정렬: ${sortLabel} · 행 클릭 시 상세 펼치기`;
       } else {
         titleEl.textContent = `[${marketName} · ${activeSector}] 최근 5거래일 기관 누적 순매수 상위 종목 (${rows.length}건${doubleOnly ? " · 쌍끌이 필터" : ""})`;
-        captionEl.textContent = `현재 정렬: ${sortLabel} · 종목 행 클릭 시 보유현황 및 7거래일 상세 펼치기`;
+        captionEl.textContent = `현재 정렬: ${sortLabel} · 행 클릭 시 보유현황 및 7거래일 상세 펼치기`;
       }
 
       if (!rows.length) {

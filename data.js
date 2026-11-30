@@ -1,7 +1,8 @@
 window.KOSDAQ_TRACKER_DATA = {
-  "updated_at": "2026-11-30 21:26:44",
+  "updated_at": "2026-11-30 21:33:39",
   "latest_trade_date": "2026-11-27",
   "min_consecutive_days": 5,
+  "max_display_rank": 10,
   "market_order": [
     "KOSDAQ",
     "KOSPI"
@@ -17,7 +18,7 @@ window.KOSDAQ_TRACKER_DATA = {
     "total_markets": 2,
     "total_sectors": 7,
     "total_tracked": 232,
-    "total_consecutive_5d": 63,
+    "total_consecutive_5d": 60,
     "total_double_buy": 21
   },
   "markets": {
@@ -29,7 +30,7 @@ window.KOSDAQ_TRACKER_DATA = {
       "summary": {
         "total_sectors": 7,
         "total_tracked": 133,
-        "total_consecutive_5d": 45,
+        "total_consecutive_5d": 42,
         "total_double_buy": 16
       },
       "sector_order": [
@@ -45,6 +46,8 @@ window.KOSDAQ_TRACKER_DATA = {
         "반도체": {
           "total_tracked": 25,
           "consecutive_count": 4,
+          "consecutive_total_count": 4,
+          "max_display_rank": 10,
           "double_buy_count": 1,
           "consecutive_stocks": [
             {
@@ -1476,6 +1479,8 @@ window.KOSDAQ_TRACKER_DATA = {
         "반도체 기판": {
           "total_tracked": 17,
           "consecutive_count": 3,
+          "consecutive_total_count": 3,
+          "max_display_rank": 10,
           "double_buy_count": 3,
           "consecutive_stocks": [
             {
@@ -2749,6 +2754,8 @@ window.KOSDAQ_TRACKER_DATA = {
         "로봇": {
           "total_tracked": 18,
           "consecutive_count": 10,
+          "consecutive_total_count": 10,
+          "max_display_rank": 10,
           "double_buy_count": 3,
           "consecutive_stocks": [
             {
@@ -5128,6 +5135,8 @@ window.KOSDAQ_TRACKER_DATA = {
         "K-뷰티": {
           "total_tracked": 20,
           "consecutive_count": 7,
+          "consecutive_total_count": 7,
+          "max_display_rank": 10,
           "double_buy_count": 5,
           "consecutive_stocks": [
             {
@@ -7033,6 +7042,8 @@ window.KOSDAQ_TRACKER_DATA = {
         "K-엔터": {
           "total_tracked": 18,
           "consecutive_count": 3,
+          "consecutive_total_count": 3,
+          "max_display_rank": 10,
           "double_buy_count": 1,
           "consecutive_stocks": [
             {
@@ -8306,6 +8317,8 @@ window.KOSDAQ_TRACKER_DATA = {
         "조선": {
           "total_tracked": 18,
           "consecutive_count": 5,
+          "consecutive_total_count": 5,
+          "max_display_rank": 10,
           "double_buy_count": 1,
           "consecutive_stocks": [
             {
@@ -9894,7 +9907,9 @@ window.KOSDAQ_TRACKER_DATA = {
         },
         "바이오": {
           "total_tracked": 19,
-          "consecutive_count": 13,
+          "consecutive_count": 10,
+          "consecutive_total_count": 13,
+          "max_display_rank": 10,
           "double_buy_count": 2,
           "consecutive_stocks": [
             {
@@ -11476,480 +11491,6 @@ window.KOSDAQ_TRACKER_DATA = {
                 }
               ],
               "rank": 10
-            },
-            {
-              "market": "KOSDAQ",
-              "sector": "바이오",
-              "code": "068760",
-              "name": "셀트리온제약",
-              "specialty": "바이오시밀러·의약품 제조",
-              "current_price": 43650,
-              "change_pct": 1.51,
-              "market_cap_eok": 19382.0,
-              "market_cap_source": "naver",
-              "listed_shares": 44403207,
-              "inst_holding_eok": 56.7,
-              "inst_holding_ratio": 0.29,
-              "inst_holding_shares": 129931,
-              "inst_holding_days": 60,
-              "inst_holding_basis": "최근 60거래일 기관 누적 순매수 추정(현재가 평가)",
-              "inst_avg_price_20d": 40496,
-              "inst_avg_gap_pct": -7.23,
-              "inst_buy_days_20d": 18,
-              "frgn_holding_shares": 2273444,
-              "frgn_holding_eok": 992.4,
-              "frgn_holding_ratio": 5.12,
-              "frgn_holding_source": "naver",
-              "frgn_avg_price_20d": 40772,
-              "frgn_avg_gap_pct": -6.59,
-              "frgn_buy_days_20d": 7,
-              "price_change_7d_pct": 4.11,
-              "target_price": 61000,
-              "upside_pct": 39.75,
-              "target_source": "naver",
-              "consecutive_days": 11,
-              "streak_net_buy_eok": 89.61,
-              "streak_net_buy_vol": 216953,
-              "recent_5d_net_buy_eok": 59.28,
-              "recent_5d_net_buy_vol": 143026,
-              "frgn_consecutive_days": -2,
-              "frgn_streak_net_buy_eok": -24.78,
-              "frgn_streak_net_buy_vol": -60644,
-              "frgn_recent_5d_net_buy_eok": -18.92,
-              "frgn_recent_5d_net_buy_vol": -46259,
-              "is_double_buy": false,
-              "is_double_buy_streak": false,
-              "is_double_buy_5d": false,
-              "supply_status_streak": "기관 단독",
-              "supply_status_5d": "기관 단독",
-              "latest_trade_date": "2026-11-27",
-              "flow_source": "naver",
-              "daily_trend": [
-                {
-                  "date": "11/19",
-                  "full_date": "2026-11-19",
-                  "close_price": 41400,
-                  "change_pct": 2.86,
-                  "inst_net_buy_eok": 8.02,
-                  "frgn_net_buy_eok": -3.5,
-                  "inst_vol": 19376,
-                  "frgn_vol": -8444
-                },
-                {
-                  "date": "11/20",
-                  "full_date": "2026-11-20",
-                  "close_price": 40500,
-                  "change_pct": -2.41,
-                  "inst_net_buy_eok": 2.47,
-                  "frgn_net_buy_eok": -0.78,
-                  "inst_vol": 6106,
-                  "frgn_vol": -1936
-                },
-                {
-                  "date": "11/23",
-                  "full_date": "2026-11-23",
-                  "close_price": 39200,
-                  "change_pct": -3.57,
-                  "inst_net_buy_eok": 8.03,
-                  "frgn_net_buy_eok": -6.24,
-                  "inst_vol": 20481,
-                  "frgn_vol": -15914
-                },
-                {
-                  "date": "11/24",
-                  "full_date": "2026-11-24",
-                  "close_price": 39650,
-                  "change_pct": 1.93,
-                  "inst_net_buy_eok": 10.33,
-                  "frgn_net_buy_eok": -6.48,
-                  "inst_vol": 26048,
-                  "frgn_vol": -16353
-                },
-                {
-                  "date": "11/25",
-                  "full_date": "2026-11-25",
-                  "close_price": 40900,
-                  "change_pct": 2.25,
-                  "inst_net_buy_eok": 6.18,
-                  "frgn_net_buy_eok": 7.59,
-                  "inst_vol": 15120,
-                  "frgn_vol": 18558
-                },
-                {
-                  "date": "11/26",
-                  "full_date": "2026-11-26",
-                  "close_price": 41350,
-                  "change_pct": -0.48,
-                  "inst_net_buy_eok": 7.95,
-                  "frgn_net_buy_eok": -5.77,
-                  "inst_vol": 19226,
-                  "frgn_vol": -13944
-                },
-                {
-                  "date": "11/27",
-                  "full_date": "2026-11-27",
-                  "close_price": 43100,
-                  "change_pct": 5.25,
-                  "inst_net_buy_eok": 26.79,
-                  "frgn_net_buy_eok": -8.02,
-                  "inst_vol": 62151,
-                  "frgn_vol": -18606
-                }
-              ],
-              "recent_5d_daily": [
-                {
-                  "date": "2026-11-27",
-                  "vol": 62151,
-                  "val_eok": 26.79,
-                  "frgn_vol": -18606,
-                  "frgn_val_eok": -8.02
-                },
-                {
-                  "date": "2026-11-26",
-                  "vol": 19226,
-                  "val_eok": 7.95,
-                  "frgn_vol": -13944,
-                  "frgn_val_eok": -5.77
-                },
-                {
-                  "date": "2026-11-25",
-                  "vol": 15120,
-                  "val_eok": 6.18,
-                  "frgn_vol": 18558,
-                  "frgn_val_eok": 7.59
-                },
-                {
-                  "date": "2026-11-24",
-                  "vol": 26048,
-                  "val_eok": 10.33,
-                  "frgn_vol": -16353,
-                  "frgn_val_eok": -6.48
-                },
-                {
-                  "date": "2026-11-23",
-                  "vol": 20481,
-                  "val_eok": 8.03,
-                  "frgn_vol": -15914,
-                  "frgn_val_eok": -6.24
-                }
-              ],
-              "rank": 11
-            },
-            {
-              "market": "KOSDAQ",
-              "sector": "바이오",
-              "code": "214370",
-              "name": "케어젠",
-              "specialty": "펩타이드 필러·기능성 바이오",
-              "current_price": 31250,
-              "change_pct": 3.99,
-              "market_cap_eok": 16786.0,
-              "market_cap_source": "naver",
-              "listed_shares": 53715200,
-              "inst_holding_eok": 41.8,
-              "inst_holding_ratio": 0.25,
-              "inst_holding_shares": 133796,
-              "inst_holding_days": 60,
-              "inst_holding_basis": "최근 60거래일 기관 누적 순매수 추정(현재가 평가)",
-              "inst_avg_price_20d": 28825,
-              "inst_avg_gap_pct": -7.76,
-              "inst_buy_days_20d": 11,
-              "frgn_holding_shares": 2911364,
-              "frgn_holding_eok": 909.8,
-              "frgn_holding_ratio": 5.42,
-              "frgn_holding_source": "naver",
-              "frgn_avg_price_20d": 27332,
-              "frgn_avg_gap_pct": -12.54,
-              "frgn_buy_days_20d": 11,
-              "price_change_7d_pct": 5.84,
-              "target_price": null,
-              "upside_pct": null,
-              "target_source": null,
-              "consecutive_days": 5,
-              "streak_net_buy_eok": 31.27,
-              "streak_net_buy_vol": 112454,
-              "recent_5d_net_buy_eok": 31.27,
-              "recent_5d_net_buy_vol": 112454,
-              "frgn_consecutive_days": -3,
-              "frgn_streak_net_buy_eok": -11.62,
-              "frgn_streak_net_buy_vol": -41101,
-              "frgn_recent_5d_net_buy_eok": -11.62,
-              "frgn_recent_5d_net_buy_vol": -41101,
-              "is_double_buy": false,
-              "is_double_buy_streak": false,
-              "is_double_buy_5d": false,
-              "supply_status_streak": "기관 단독",
-              "supply_status_5d": "기관 단독",
-              "latest_trade_date": "2026-11-27",
-              "flow_source": "naver",
-              "daily_trend": [
-                {
-                  "date": "11/19",
-                  "full_date": "2026-11-19",
-                  "close_price": 28250,
-                  "change_pct": 6.2,
-                  "inst_net_buy_eok": 2.52,
-                  "frgn_net_buy_eok": 2.0,
-                  "inst_vol": 8927,
-                  "frgn_vol": 7088
-                },
-                {
-                  "date": "11/20",
-                  "full_date": "2026-11-20",
-                  "close_price": 26150,
-                  "change_pct": -7.76,
-                  "inst_net_buy_eok": -9.2,
-                  "frgn_net_buy_eok": 6.97,
-                  "inst_vol": -35178,
-                  "frgn_vol": 26656
-                },
-                {
-                  "date": "11/23",
-                  "full_date": "2026-11-23",
-                  "close_price": 25300,
-                  "change_pct": -5.24,
-                  "inst_net_buy_eok": 4.21,
-                  "frgn_net_buy_eok": -3.34,
-                  "inst_vol": 16639,
-                  "frgn_vol": -13200
-                },
-                {
-                  "date": "11/24",
-                  "full_date": "2026-11-24",
-                  "close_price": 25700,
-                  "change_pct": 1.38,
-                  "inst_net_buy_eok": 2.78,
-                  "frgn_net_buy_eok": 1.3,
-                  "inst_vol": 10812,
-                  "frgn_vol": 5074
-                },
-                {
-                  "date": "11/25",
-                  "full_date": "2026-11-25",
-                  "close_price": 26100,
-                  "change_pct": 0.38,
-                  "inst_net_buy_eok": 5.32,
-                  "frgn_net_buy_eok": -0.34,
-                  "inst_vol": 20376,
-                  "frgn_vol": -1313
-                },
-                {
-                  "date": "11/26",
-                  "full_date": "2026-11-26",
-                  "close_price": 27150,
-                  "change_pct": 1.31,
-                  "inst_net_buy_eok": 3.59,
-                  "frgn_net_buy_eok": -2.22,
-                  "inst_vol": 13223,
-                  "frgn_vol": -8166
-                },
-                {
-                  "date": "11/27",
-                  "full_date": "2026-11-27",
-                  "close_price": 29900,
-                  "change_pct": 9.12,
-                  "inst_net_buy_eok": 15.37,
-                  "frgn_net_buy_eok": -7.03,
-                  "inst_vol": 51404,
-                  "frgn_vol": -23496
-                }
-              ],
-              "recent_5d_daily": [
-                {
-                  "date": "2026-11-27",
-                  "vol": 51404,
-                  "val_eok": 15.37,
-                  "frgn_vol": -23496,
-                  "frgn_val_eok": -7.03
-                },
-                {
-                  "date": "2026-11-26",
-                  "vol": 13223,
-                  "val_eok": 3.59,
-                  "frgn_vol": -8166,
-                  "frgn_val_eok": -2.22
-                },
-                {
-                  "date": "2026-11-25",
-                  "vol": 20376,
-                  "val_eok": 5.32,
-                  "frgn_vol": -1313,
-                  "frgn_val_eok": -0.34
-                },
-                {
-                  "date": "2026-11-24",
-                  "vol": 10812,
-                  "val_eok": 2.78,
-                  "frgn_vol": 5074,
-                  "frgn_val_eok": 1.3
-                },
-                {
-                  "date": "2026-11-23",
-                  "vol": 16639,
-                  "val_eok": 4.21,
-                  "frgn_vol": -13200,
-                  "frgn_val_eok": -3.34
-                }
-              ],
-              "rank": 12
-            },
-            {
-              "market": "KOSDAQ",
-              "sector": "바이오",
-              "code": "082270",
-              "name": "젬백스",
-              "specialty": "알츠하이머·PSP 펩타이드",
-              "current_price": 10380,
-              "change_pct": 5.38,
-              "market_cap_eok": 4721.0,
-              "market_cap_source": "naver",
-              "listed_shares": 45481696,
-              "inst_holding_eok": 36.2,
-              "inst_holding_ratio": 0.77,
-              "inst_holding_shares": 348752,
-              "inst_holding_days": 60,
-              "inst_holding_basis": "최근 60거래일 기관 누적 순매수 추정(현재가 평가)",
-              "inst_avg_price_20d": 8565,
-              "inst_avg_gap_pct": -17.49,
-              "inst_buy_days_20d": 13,
-              "frgn_holding_shares": 2656131,
-              "frgn_holding_eok": 275.7,
-              "frgn_holding_ratio": 5.84,
-              "frgn_holding_source": "naver",
-              "frgn_avg_price_20d": 8536,
-              "frgn_avg_gap_pct": -17.76,
-              "frgn_buy_days_20d": 8,
-              "price_change_7d_pct": 22.54,
-              "target_price": null,
-              "upside_pct": null,
-              "target_source": null,
-              "consecutive_days": 5,
-              "streak_net_buy_eok": 17.49,
-              "streak_net_buy_vol": 195755,
-              "recent_5d_net_buy_eok": 17.49,
-              "recent_5d_net_buy_vol": 195755,
-              "frgn_consecutive_days": 1,
-              "frgn_streak_net_buy_eok": -5.69,
-              "frgn_streak_net_buy_vol": -78731,
-              "frgn_recent_5d_net_buy_eok": -5.69,
-              "frgn_recent_5d_net_buy_vol": -78731,
-              "is_double_buy": false,
-              "is_double_buy_streak": false,
-              "is_double_buy_5d": false,
-              "supply_status_streak": "기관 단독",
-              "supply_status_5d": "기관 단독",
-              "latest_trade_date": "2026-11-27",
-              "flow_source": "naver",
-              "daily_trend": [
-                {
-                  "date": "11/19",
-                  "full_date": "2026-11-19",
-                  "close_price": 8120,
-                  "change_pct": 5.73,
-                  "inst_net_buy_eok": 2.97,
-                  "frgn_net_buy_eok": -1.02,
-                  "inst_vol": 36547,
-                  "frgn_vol": -12510
-                },
-                {
-                  "date": "11/20",
-                  "full_date": "2026-11-20",
-                  "close_price": 7940,
-                  "change_pct": -2.22,
-                  "inst_net_buy_eok": -0.24,
-                  "frgn_net_buy_eok": -2.37,
-                  "inst_vol": -3048,
-                  "frgn_vol": -29863
-                },
-                {
-                  "date": "11/23",
-                  "full_date": "2026-11-23",
-                  "close_price": 7610,
-                  "change_pct": -4.4,
-                  "inst_net_buy_eok": 2.71,
-                  "frgn_net_buy_eok": -8.46,
-                  "inst_vol": 35654,
-                  "frgn_vol": -111176
-                },
-                {
-                  "date": "11/24",
-                  "full_date": "2026-11-24",
-                  "close_price": 8100,
-                  "change_pct": 7.71,
-                  "inst_net_buy_eok": 1.73,
-                  "frgn_net_buy_eok": 4.08,
-                  "inst_vol": 21330,
-                  "frgn_vol": 50383
-                },
-                {
-                  "date": "11/25",
-                  "full_date": "2026-11-25",
-                  "close_price": 9000,
-                  "change_pct": 9.36,
-                  "inst_net_buy_eok": 3.25,
-                  "frgn_net_buy_eok": 3.03,
-                  "inst_vol": 36058,
-                  "frgn_vol": 33614
-                },
-                {
-                  "date": "11/26",
-                  "full_date": "2026-11-26",
-                  "close_price": 8740,
-                  "change_pct": -3.21,
-                  "inst_net_buy_eok": 3.02,
-                  "frgn_net_buy_eok": -5.71,
-                  "inst_vol": 34602,
-                  "frgn_vol": -65389
-                },
-                {
-                  "date": "11/27",
-                  "full_date": "2026-11-27",
-                  "close_price": 9950,
-                  "change_pct": 14.76,
-                  "inst_net_buy_eok": 6.78,
-                  "frgn_net_buy_eok": 1.38,
-                  "inst_vol": 68111,
-                  "frgn_vol": 13837
-                }
-              ],
-              "recent_5d_daily": [
-                {
-                  "date": "2026-11-27",
-                  "vol": 68111,
-                  "val_eok": 6.78,
-                  "frgn_vol": 13837,
-                  "frgn_val_eok": 1.38
-                },
-                {
-                  "date": "2026-11-26",
-                  "vol": 34602,
-                  "val_eok": 3.02,
-                  "frgn_vol": -65389,
-                  "frgn_val_eok": -5.71
-                },
-                {
-                  "date": "2026-11-25",
-                  "vol": 36058,
-                  "val_eok": 3.25,
-                  "frgn_vol": 33614,
-                  "frgn_val_eok": 3.03
-                },
-                {
-                  "date": "2026-11-24",
-                  "vol": 21330,
-                  "val_eok": 1.73,
-                  "frgn_vol": 50383,
-                  "frgn_val_eok": 4.08
-                },
-                {
-                  "date": "2026-11-23",
-                  "vol": 35654,
-                  "val_eok": 2.71,
-                  "frgn_vol": -111176,
-                  "frgn_val_eok": -8.46
-                }
-              ],
-              "rank": 13
             }
           ],
           "top_5d_stocks": [
@@ -12771,6 +12312,8 @@ window.KOSDAQ_TRACKER_DATA = {
         "반도체": {
           "total_tracked": 15,
           "consecutive_count": 1,
+          "consecutive_total_count": 1,
+          "max_display_rank": 10,
           "double_buy_count": 0,
           "consecutive_stocks": [
             {
@@ -13728,6 +13271,8 @@ window.KOSDAQ_TRACKER_DATA = {
         "반도체 기판": {
           "total_tracked": 11,
           "consecutive_count": 1,
+          "consecutive_total_count": 1,
+          "max_display_rank": 10,
           "double_buy_count": 0,
           "consecutive_stocks": [
             {
@@ -14685,6 +14230,8 @@ window.KOSDAQ_TRACKER_DATA = {
         "로봇": {
           "total_tracked": 13,
           "consecutive_count": 4,
+          "consecutive_total_count": 4,
+          "max_display_rank": 10,
           "double_buy_count": 1,
           "consecutive_stocks": [
             {
@@ -16116,6 +15663,8 @@ window.KOSDAQ_TRACKER_DATA = {
         "K-뷰티": {
           "total_tracked": 15,
           "consecutive_count": 2,
+          "consecutive_total_count": 2,
+          "max_display_rank": 10,
           "double_buy_count": 1,
           "consecutive_stocks": [
             {
@@ -17231,6 +16780,8 @@ window.KOSDAQ_TRACKER_DATA = {
         "K-엔터": {
           "total_tracked": 14,
           "consecutive_count": 1,
+          "consecutive_total_count": 1,
+          "max_display_rank": 10,
           "double_buy_count": 0,
           "consecutive_stocks": [
             {
@@ -18188,6 +17739,8 @@ window.KOSDAQ_TRACKER_DATA = {
         "조선": {
           "total_tracked": 13,
           "consecutive_count": 2,
+          "consecutive_total_count": 2,
+          "max_display_rank": 10,
           "double_buy_count": 0,
           "consecutive_stocks": [
             {
@@ -19303,6 +18856,8 @@ window.KOSDAQ_TRACKER_DATA = {
         "바이오": {
           "total_tracked": 18,
           "consecutive_count": 7,
+          "consecutive_total_count": 7,
+          "max_display_rank": 10,
           "double_buy_count": 3,
           "consecutive_stocks": [
             {
@@ -21221,6 +20776,8 @@ window.KOSDAQ_TRACKER_DATA = {
     "반도체": {
       "total_tracked": 25,
       "consecutive_count": 4,
+      "consecutive_total_count": 4,
+      "max_display_rank": 10,
       "double_buy_count": 1,
       "consecutive_stocks": [
         {
@@ -22652,6 +22209,8 @@ window.KOSDAQ_TRACKER_DATA = {
     "반도체 기판": {
       "total_tracked": 17,
       "consecutive_count": 3,
+      "consecutive_total_count": 3,
+      "max_display_rank": 10,
       "double_buy_count": 3,
       "consecutive_stocks": [
         {
@@ -23925,6 +23484,8 @@ window.KOSDAQ_TRACKER_DATA = {
     "로봇": {
       "total_tracked": 18,
       "consecutive_count": 10,
+      "consecutive_total_count": 10,
+      "max_display_rank": 10,
       "double_buy_count": 3,
       "consecutive_stocks": [
         {
@@ -26304,6 +25865,8 @@ window.KOSDAQ_TRACKER_DATA = {
     "K-뷰티": {
       "total_tracked": 20,
       "consecutive_count": 7,
+      "consecutive_total_count": 7,
+      "max_display_rank": 10,
       "double_buy_count": 5,
       "consecutive_stocks": [
         {
@@ -28209,6 +27772,8 @@ window.KOSDAQ_TRACKER_DATA = {
     "K-엔터": {
       "total_tracked": 18,
       "consecutive_count": 3,
+      "consecutive_total_count": 3,
+      "max_display_rank": 10,
       "double_buy_count": 1,
       "consecutive_stocks": [
         {
@@ -29482,6 +29047,8 @@ window.KOSDAQ_TRACKER_DATA = {
     "조선": {
       "total_tracked": 18,
       "consecutive_count": 5,
+      "consecutive_total_count": 5,
+      "max_display_rank": 10,
       "double_buy_count": 1,
       "consecutive_stocks": [
         {
@@ -31070,7 +30637,9 @@ window.KOSDAQ_TRACKER_DATA = {
     },
     "바이오": {
       "total_tracked": 19,
-      "consecutive_count": 13,
+      "consecutive_count": 10,
+      "consecutive_total_count": 13,
+      "max_display_rank": 10,
       "double_buy_count": 2,
       "consecutive_stocks": [
         {
@@ -32652,480 +32221,6 @@ window.KOSDAQ_TRACKER_DATA = {
             }
           ],
           "rank": 10
-        },
-        {
-          "market": "KOSDAQ",
-          "sector": "바이오",
-          "code": "068760",
-          "name": "셀트리온제약",
-          "specialty": "바이오시밀러·의약품 제조",
-          "current_price": 43650,
-          "change_pct": 1.51,
-          "market_cap_eok": 19382.0,
-          "market_cap_source": "naver",
-          "listed_shares": 44403207,
-          "inst_holding_eok": 56.7,
-          "inst_holding_ratio": 0.29,
-          "inst_holding_shares": 129931,
-          "inst_holding_days": 60,
-          "inst_holding_basis": "최근 60거래일 기관 누적 순매수 추정(현재가 평가)",
-          "inst_avg_price_20d": 40496,
-          "inst_avg_gap_pct": -7.23,
-          "inst_buy_days_20d": 18,
-          "frgn_holding_shares": 2273444,
-          "frgn_holding_eok": 992.4,
-          "frgn_holding_ratio": 5.12,
-          "frgn_holding_source": "naver",
-          "frgn_avg_price_20d": 40772,
-          "frgn_avg_gap_pct": -6.59,
-          "frgn_buy_days_20d": 7,
-          "price_change_7d_pct": 4.11,
-          "target_price": 61000,
-          "upside_pct": 39.75,
-          "target_source": "naver",
-          "consecutive_days": 11,
-          "streak_net_buy_eok": 89.61,
-          "streak_net_buy_vol": 216953,
-          "recent_5d_net_buy_eok": 59.28,
-          "recent_5d_net_buy_vol": 143026,
-          "frgn_consecutive_days": -2,
-          "frgn_streak_net_buy_eok": -24.78,
-          "frgn_streak_net_buy_vol": -60644,
-          "frgn_recent_5d_net_buy_eok": -18.92,
-          "frgn_recent_5d_net_buy_vol": -46259,
-          "is_double_buy": false,
-          "is_double_buy_streak": false,
-          "is_double_buy_5d": false,
-          "supply_status_streak": "기관 단독",
-          "supply_status_5d": "기관 단독",
-          "latest_trade_date": "2026-11-27",
-          "flow_source": "naver",
-          "daily_trend": [
-            {
-              "date": "11/19",
-              "full_date": "2026-11-19",
-              "close_price": 41400,
-              "change_pct": 2.86,
-              "inst_net_buy_eok": 8.02,
-              "frgn_net_buy_eok": -3.5,
-              "inst_vol": 19376,
-              "frgn_vol": -8444
-            },
-            {
-              "date": "11/20",
-              "full_date": "2026-11-20",
-              "close_price": 40500,
-              "change_pct": -2.41,
-              "inst_net_buy_eok": 2.47,
-              "frgn_net_buy_eok": -0.78,
-              "inst_vol": 6106,
-              "frgn_vol": -1936
-            },
-            {
-              "date": "11/23",
-              "full_date": "2026-11-23",
-              "close_price": 39200,
-              "change_pct": -3.57,
-              "inst_net_buy_eok": 8.03,
-              "frgn_net_buy_eok": -6.24,
-              "inst_vol": 20481,
-              "frgn_vol": -15914
-            },
-            {
-              "date": "11/24",
-              "full_date": "2026-11-24",
-              "close_price": 39650,
-              "change_pct": 1.93,
-              "inst_net_buy_eok": 10.33,
-              "frgn_net_buy_eok": -6.48,
-              "inst_vol": 26048,
-              "frgn_vol": -16353
-            },
-            {
-              "date": "11/25",
-              "full_date": "2026-11-25",
-              "close_price": 40900,
-              "change_pct": 2.25,
-              "inst_net_buy_eok": 6.18,
-              "frgn_net_buy_eok": 7.59,
-              "inst_vol": 15120,
-              "frgn_vol": 18558
-            },
-            {
-              "date": "11/26",
-              "full_date": "2026-11-26",
-              "close_price": 41350,
-              "change_pct": -0.48,
-              "inst_net_buy_eok": 7.95,
-              "frgn_net_buy_eok": -5.77,
-              "inst_vol": 19226,
-              "frgn_vol": -13944
-            },
-            {
-              "date": "11/27",
-              "full_date": "2026-11-27",
-              "close_price": 43100,
-              "change_pct": 5.25,
-              "inst_net_buy_eok": 26.79,
-              "frgn_net_buy_eok": -8.02,
-              "inst_vol": 62151,
-              "frgn_vol": -18606
-            }
-          ],
-          "recent_5d_daily": [
-            {
-              "date": "2026-11-27",
-              "vol": 62151,
-              "val_eok": 26.79,
-              "frgn_vol": -18606,
-              "frgn_val_eok": -8.02
-            },
-            {
-              "date": "2026-11-26",
-              "vol": 19226,
-              "val_eok": 7.95,
-              "frgn_vol": -13944,
-              "frgn_val_eok": -5.77
-            },
-            {
-              "date": "2026-11-25",
-              "vol": 15120,
-              "val_eok": 6.18,
-              "frgn_vol": 18558,
-              "frgn_val_eok": 7.59
-            },
-            {
-              "date": "2026-11-24",
-              "vol": 26048,
-              "val_eok": 10.33,
-              "frgn_vol": -16353,
-              "frgn_val_eok": -6.48
-            },
-            {
-              "date": "2026-11-23",
-              "vol": 20481,
-              "val_eok": 8.03,
-              "frgn_vol": -15914,
-              "frgn_val_eok": -6.24
-            }
-          ],
-          "rank": 11
-        },
-        {
-          "market": "KOSDAQ",
-          "sector": "바이오",
-          "code": "214370",
-          "name": "케어젠",
-          "specialty": "펩타이드 필러·기능성 바이오",
-          "current_price": 31250,
-          "change_pct": 3.99,
-          "market_cap_eok": 16786.0,
-          "market_cap_source": "naver",
-          "listed_shares": 53715200,
-          "inst_holding_eok": 41.8,
-          "inst_holding_ratio": 0.25,
-          "inst_holding_shares": 133796,
-          "inst_holding_days": 60,
-          "inst_holding_basis": "최근 60거래일 기관 누적 순매수 추정(현재가 평가)",
-          "inst_avg_price_20d": 28825,
-          "inst_avg_gap_pct": -7.76,
-          "inst_buy_days_20d": 11,
-          "frgn_holding_shares": 2911364,
-          "frgn_holding_eok": 909.8,
-          "frgn_holding_ratio": 5.42,
-          "frgn_holding_source": "naver",
-          "frgn_avg_price_20d": 27332,
-          "frgn_avg_gap_pct": -12.54,
-          "frgn_buy_days_20d": 11,
-          "price_change_7d_pct": 5.84,
-          "target_price": null,
-          "upside_pct": null,
-          "target_source": null,
-          "consecutive_days": 5,
-          "streak_net_buy_eok": 31.27,
-          "streak_net_buy_vol": 112454,
-          "recent_5d_net_buy_eok": 31.27,
-          "recent_5d_net_buy_vol": 112454,
-          "frgn_consecutive_days": -3,
-          "frgn_streak_net_buy_eok": -11.62,
-          "frgn_streak_net_buy_vol": -41101,
-          "frgn_recent_5d_net_buy_eok": -11.62,
-          "frgn_recent_5d_net_buy_vol": -41101,
-          "is_double_buy": false,
-          "is_double_buy_streak": false,
-          "is_double_buy_5d": false,
-          "supply_status_streak": "기관 단독",
-          "supply_status_5d": "기관 단독",
-          "latest_trade_date": "2026-11-27",
-          "flow_source": "naver",
-          "daily_trend": [
-            {
-              "date": "11/19",
-              "full_date": "2026-11-19",
-              "close_price": 28250,
-              "change_pct": 6.2,
-              "inst_net_buy_eok": 2.52,
-              "frgn_net_buy_eok": 2.0,
-              "inst_vol": 8927,
-              "frgn_vol": 7088
-            },
-            {
-              "date": "11/20",
-              "full_date": "2026-11-20",
-              "close_price": 26150,
-              "change_pct": -7.76,
-              "inst_net_buy_eok": -9.2,
-              "frgn_net_buy_eok": 6.97,
-              "inst_vol": -35178,
-              "frgn_vol": 26656
-            },
-            {
-              "date": "11/23",
-              "full_date": "2026-11-23",
-              "close_price": 25300,
-              "change_pct": -5.24,
-              "inst_net_buy_eok": 4.21,
-              "frgn_net_buy_eok": -3.34,
-              "inst_vol": 16639,
-              "frgn_vol": -13200
-            },
-            {
-              "date": "11/24",
-              "full_date": "2026-11-24",
-              "close_price": 25700,
-              "change_pct": 1.38,
-              "inst_net_buy_eok": 2.78,
-              "frgn_net_buy_eok": 1.3,
-              "inst_vol": 10812,
-              "frgn_vol": 5074
-            },
-            {
-              "date": "11/25",
-              "full_date": "2026-11-25",
-              "close_price": 26100,
-              "change_pct": 0.38,
-              "inst_net_buy_eok": 5.32,
-              "frgn_net_buy_eok": -0.34,
-              "inst_vol": 20376,
-              "frgn_vol": -1313
-            },
-            {
-              "date": "11/26",
-              "full_date": "2026-11-26",
-              "close_price": 27150,
-              "change_pct": 1.31,
-              "inst_net_buy_eok": 3.59,
-              "frgn_net_buy_eok": -2.22,
-              "inst_vol": 13223,
-              "frgn_vol": -8166
-            },
-            {
-              "date": "11/27",
-              "full_date": "2026-11-27",
-              "close_price": 29900,
-              "change_pct": 9.12,
-              "inst_net_buy_eok": 15.37,
-              "frgn_net_buy_eok": -7.03,
-              "inst_vol": 51404,
-              "frgn_vol": -23496
-            }
-          ],
-          "recent_5d_daily": [
-            {
-              "date": "2026-11-27",
-              "vol": 51404,
-              "val_eok": 15.37,
-              "frgn_vol": -23496,
-              "frgn_val_eok": -7.03
-            },
-            {
-              "date": "2026-11-26",
-              "vol": 13223,
-              "val_eok": 3.59,
-              "frgn_vol": -8166,
-              "frgn_val_eok": -2.22
-            },
-            {
-              "date": "2026-11-25",
-              "vol": 20376,
-              "val_eok": 5.32,
-              "frgn_vol": -1313,
-              "frgn_val_eok": -0.34
-            },
-            {
-              "date": "2026-11-24",
-              "vol": 10812,
-              "val_eok": 2.78,
-              "frgn_vol": 5074,
-              "frgn_val_eok": 1.3
-            },
-            {
-              "date": "2026-11-23",
-              "vol": 16639,
-              "val_eok": 4.21,
-              "frgn_vol": -13200,
-              "frgn_val_eok": -3.34
-            }
-          ],
-          "rank": 12
-        },
-        {
-          "market": "KOSDAQ",
-          "sector": "바이오",
-          "code": "082270",
-          "name": "젬백스",
-          "specialty": "알츠하이머·PSP 펩타이드",
-          "current_price": 10380,
-          "change_pct": 5.38,
-          "market_cap_eok": 4721.0,
-          "market_cap_source": "naver",
-          "listed_shares": 45481696,
-          "inst_holding_eok": 36.2,
-          "inst_holding_ratio": 0.77,
-          "inst_holding_shares": 348752,
-          "inst_holding_days": 60,
-          "inst_holding_basis": "최근 60거래일 기관 누적 순매수 추정(현재가 평가)",
-          "inst_avg_price_20d": 8565,
-          "inst_avg_gap_pct": -17.49,
-          "inst_buy_days_20d": 13,
-          "frgn_holding_shares": 2656131,
-          "frgn_holding_eok": 275.7,
-          "frgn_holding_ratio": 5.84,
-          "frgn_holding_source": "naver",
-          "frgn_avg_price_20d": 8536,
-          "frgn_avg_gap_pct": -17.76,
-          "frgn_buy_days_20d": 8,
-          "price_change_7d_pct": 22.54,
-          "target_price": null,
-          "upside_pct": null,
-          "target_source": null,
-          "consecutive_days": 5,
-          "streak_net_buy_eok": 17.49,
-          "streak_net_buy_vol": 195755,
-          "recent_5d_net_buy_eok": 17.49,
-          "recent_5d_net_buy_vol": 195755,
-          "frgn_consecutive_days": 1,
-          "frgn_streak_net_buy_eok": -5.69,
-          "frgn_streak_net_buy_vol": -78731,
-          "frgn_recent_5d_net_buy_eok": -5.69,
-          "frgn_recent_5d_net_buy_vol": -78731,
-          "is_double_buy": false,
-          "is_double_buy_streak": false,
-          "is_double_buy_5d": false,
-          "supply_status_streak": "기관 단독",
-          "supply_status_5d": "기관 단독",
-          "latest_trade_date": "2026-11-27",
-          "flow_source": "naver",
-          "daily_trend": [
-            {
-              "date": "11/19",
-              "full_date": "2026-11-19",
-              "close_price": 8120,
-              "change_pct": 5.73,
-              "inst_net_buy_eok": 2.97,
-              "frgn_net_buy_eok": -1.02,
-              "inst_vol": 36547,
-              "frgn_vol": -12510
-            },
-            {
-              "date": "11/20",
-              "full_date": "2026-11-20",
-              "close_price": 7940,
-              "change_pct": -2.22,
-              "inst_net_buy_eok": -0.24,
-              "frgn_net_buy_eok": -2.37,
-              "inst_vol": -3048,
-              "frgn_vol": -29863
-            },
-            {
-              "date": "11/23",
-              "full_date": "2026-11-23",
-              "close_price": 7610,
-              "change_pct": -4.4,
-              "inst_net_buy_eok": 2.71,
-              "frgn_net_buy_eok": -8.46,
-              "inst_vol": 35654,
-              "frgn_vol": -111176
-            },
-            {
-              "date": "11/24",
-              "full_date": "2026-11-24",
-              "close_price": 8100,
-              "change_pct": 7.71,
-              "inst_net_buy_eok": 1.73,
-              "frgn_net_buy_eok": 4.08,
-              "inst_vol": 21330,
-              "frgn_vol": 50383
-            },
-            {
-              "date": "11/25",
-              "full_date": "2026-11-25",
-              "close_price": 9000,
-              "change_pct": 9.36,
-              "inst_net_buy_eok": 3.25,
-              "frgn_net_buy_eok": 3.03,
-              "inst_vol": 36058,
-              "frgn_vol": 33614
-            },
-            {
-              "date": "11/26",
-              "full_date": "2026-11-26",
-              "close_price": 8740,
-              "change_pct": -3.21,
-              "inst_net_buy_eok": 3.02,
-              "frgn_net_buy_eok": -5.71,
-              "inst_vol": 34602,
-              "frgn_vol": -65389
-            },
-            {
-              "date": "11/27",
-              "full_date": "2026-11-27",
-              "close_price": 9950,
-              "change_pct": 14.76,
-              "inst_net_buy_eok": 6.78,
-              "frgn_net_buy_eok": 1.38,
-              "inst_vol": 68111,
-              "frgn_vol": 13837
-            }
-          ],
-          "recent_5d_daily": [
-            {
-              "date": "2026-11-27",
-              "vol": 68111,
-              "val_eok": 6.78,
-              "frgn_vol": 13837,
-              "frgn_val_eok": 1.38
-            },
-            {
-              "date": "2026-11-26",
-              "vol": 34602,
-              "val_eok": 3.02,
-              "frgn_vol": -65389,
-              "frgn_val_eok": -5.71
-            },
-            {
-              "date": "2026-11-25",
-              "vol": 36058,
-              "val_eok": 3.25,
-              "frgn_vol": 33614,
-              "frgn_val_eok": 3.03
-            },
-            {
-              "date": "2026-11-24",
-              "vol": 21330,
-              "val_eok": 1.73,
-              "frgn_vol": 50383,
-              "frgn_val_eok": 4.08
-            },
-            {
-              "date": "2026-11-23",
-              "vol": 35654,
-              "val_eok": 2.71,
-              "frgn_vol": -111176,
-              "frgn_val_eok": -8.46
-            }
-          ],
-          "rank": 13
         }
       ],
       "top_5d_stocks": [

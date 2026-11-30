@@ -349,6 +349,7 @@ MARKETS: dict[str, dict[str, Any]] = {
 MARKET_ORDER: list[str] = ["KOSDAQ", "KOSPI"]
 
 MIN_CONSECUTIVE_DAYS = 5
+MAX_CONSECUTIVE_TOP_N = 10
 TREND_DAYS = 7
 AVG_PRICE_DAYS = 20
 INST_HOLDING_DAYS = 60
@@ -1062,8 +1063,10 @@ def collect_all_sectors() -> dict[str, Any]:
                 key=lambda x: (x["streak_net_buy_eok"], x["consecutive_days"], x["streak_net_buy_vol"]),
                 reverse=True,
             )
+            consecutive_5d_total = len(consecutive_5d_raw)
             consecutive_5d = [
-                {**it, "rank": idx} for idx, it in enumerate(consecutive_5d_raw, start=1)
+                {**it, "rank": idx}
+                for idx, it in enumerate(consecutive_5d_raw[:MAX_CONSECUTIVE_TOP_N], start=1)
             ]
 
             # 최근 5거래일 누적 순매수 상위 종목 (연속 순매수 종목이 없거나 참고용)
@@ -1094,16 +1097,19 @@ def collect_all_sectors() -> dict[str, Any]:
             sectors_payload[sector_name] = {
                 "total_tracked": len(items),
                 "consecutive_count": len(consecutive_5d),
+                "consecutive_total_count": consecutive_5d_total,
+                "max_display_rank": MAX_CONSECUTIVE_TOP_N,
                 "double_buy_count": double_buy_cnt,
                 "consecutive_stocks": consecutive_5d,
                 "top_5d_stocks": top_5d,
             }
             logger.info(
-                "[%s] 섹터 [%s]: 추적 %d종목 | 5일+ 연속순매수 %d종목 (쌍끌이 %d종목) | 5일 누적 상위 %d종목",
+                "[%s] 섹터 [%s]: 추적 %d종목 | 5일+ 연속순매수 상위 %d종목 (전체 %d종목, 쌍끌이 %d종목) | 5일 누적 상위 %d종목",
                 market_key,
                 sector_name,
                 len(items),
                 len(consecutive_5d),
+                consecutive_5d_total,
                 double_buy_cnt,
                 len(top_5d),
             )
@@ -1130,6 +1136,7 @@ def collect_all_sectors() -> dict[str, Any]:
         "updated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
         "latest_trade_date": latest_trade_date,
         "min_consecutive_days": MIN_CONSECUTIVE_DAYS,
+        "max_display_rank": MAX_CONSECUTIVE_TOP_N,
         "market_order": list(MARKET_ORDER),
         "data_sources": {
             "flow": "pykrx (KRX)" if use_pykrx_flow else "네이버 금융 투자자별 매매동향 API (추정금액=순매수량×종가)",
@@ -1385,14 +1392,18 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
         sector_blocks: list[str] = []
         for sector in m_data["sector_order"]:
             sec = m_data["sectors"][sector]
-            consec = sec["consecutive_stocks"]
-            top5 = sec["top_5d_stocks"]
+            consec = (sec["consecutive_stocks"] or [])[:MAX_CONSECUTIVE_TOP_N]
+            top5 = (sec["top_5d_stocks"] or [])[:MAX_CONSECUTIVE_TOP_N]
             db_cnt = sec.get("double_buy_count", 0)
+            total_consec = sec.get("consecutive_total_count", len(consec))
 
             if consec:
                 badge_bg = "#dcfce7"
                 badge_fg = "#166534"
-                badge_txt = f"5거래일+ 연속 순매수 {len(consec)}종목 (쌍끌이 {db_cnt}종목)"
+                if total_consec > len(consec):
+                    badge_txt = f"5거래일+ 연속 상위 {len(consec)}위 / 전체 {total_consec}종목 (쌍끌이 {db_cnt}종목)"
+                else:
+                    badge_txt = f"5거래일+ 연속 순매수 {len(consec)}종목 · TOP {MAX_CONSECUTIVE_TOP_N} (쌍끌이 {db_cnt}종목)"
                 display_rows = consec
                 is_fallback = False
             else:
