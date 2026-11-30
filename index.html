@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>코스닥 7대 섹터 기관·외국인 수급 대시보드</title>
+  <title>코스닥 · 코스피 7대 섹터 기관·외국인 수급 대시보드</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -928,6 +928,94 @@
       font-size: 14px;
     }
 
+    /* Top Market Switcher (KOSDAQ | KOSPI) */
+    .market-switcher-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 20px;
+      padding: 10px;
+      background: linear-gradient(180deg, rgba(17, 24, 39, 0.96), rgba(15, 23, 42, 0.96));
+      border: 1px solid #334155;
+      border-radius: 16px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    .market-tabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .market-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.85);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      padding: 12px 20px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.18s ease;
+    }
+
+    .market-btn:hover {
+      color: var(--text);
+      border-color: #475569;
+      transform: translateY(-1px);
+    }
+
+    .market-btn.active-kosdaq {
+      background: linear-gradient(135deg, #1d4ed8, #2563eb);
+      border-color: #60a5fa;
+      color: #ffffff;
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.42);
+    }
+
+    .market-btn.active-kospi {
+      background: linear-gradient(135deg, #0f766e, #0d9488);
+      border-color: #2dd4bf;
+      color: #ffffff;
+      box-shadow: 0 6px 20px rgba(13, 148, 136, 0.42);
+    }
+
+    .market-pill {
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      color: inherit;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .market-pill.hot {
+      background: rgba(244, 63, 94, 0.24);
+      color: #fecdd3;
+      border: 1px solid rgba(251, 113, 133, 0.45);
+    }
+
+    .market-meta-note {
+      font-size: 12.5px;
+      color: var(--muted);
+      padding: 0 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .market-meta-note strong {
+      color: var(--text);
+    }
+
     footer {
       margin-top: 22px;
       font-size: 12px;
@@ -953,16 +1041,21 @@
   <div class="container">
     <header>
       <div>
-        <div class="brand-kicker">KOSDAQ Institutional &amp; Foreign Flow Dashboard</div>
-        <h1>코스닥 7대 섹터 기관·외국인 수급 트래커</h1>
+        <div class="brand-kicker">KOSDAQ &amp; KOSPI Institutional &amp; Foreign Flow Dashboard</div>
+        <h1>코스닥 · 코스피 7대 섹터 기관·외국인 수급 트래커</h1>
         <div class="subtitle">반도체 · 반도체 기판 · 로봇 · K-뷰티 · K-엔터 · 조선 · 바이오 | 기관 5거래일+ 연속 순매수 및 기관+외국인 쌍끌이 모니터링</div>
       </div>
       <div class="meta-box">
-        <div class="meta-pill double-pill">🔥 쌍끌이<strong id="metaDoubleBuy">-</strong></div>
+        <div class="meta-pill double-pill"><span id="metaDoubleLabel">🔥 쌍끌이</span><strong id="metaDoubleBuy">-</strong></div>
         <div class="meta-pill">기준 거래일<strong id="metaTradeDate">-</strong></div>
         <div class="meta-pill">마지막 업데이트<strong id="metaUpdatedAt">-</strong></div>
       </div>
     </header>
+
+    <nav class="market-switcher-bar" aria-label="시장 선택">
+      <div class="market-tabs" id="marketTabs" role="tablist"></div>
+      <div class="market-meta-note" id="marketMetaNote">시장 데이터 로딩 중...</div>
+    </nav>
 
     <section class="kpi-grid" id="kpiGrid"></section>
 
@@ -1026,6 +1119,7 @@
         <span class="up" style="font-weight:700;">■ 순매수</span> / <span class="down" style="font-weight:700;">■ 순매도</span>
         &nbsp;|&nbsp; 기관 보유 = 최근 60거래일 누적 순매수 추정 잔고(현재가 평가)
         &nbsp;|&nbsp; 20일 평단 괴리율 = (추정평단가−현재가)÷현재가×100
+        &nbsp;|&nbsp; 평일 15:28 KST 자동 갱신
         &nbsp;|&nbsp; 고정 대시보드:
         <a href="https://cotton-ops.github.io/kosdaq-tracker/" style="color:#60a5fa;text-decoration:none;font-weight:600;">https://cotton-ops.github.io/kosdaq-tracker/</a>
       </div>
@@ -1036,12 +1130,42 @@
   <script src="data.js"></script>
   <script>
     let appData = null;
+    let activeMarket = "KOSDAQ";  // "KOSDAQ" | "KOSPI"
     let activeSector = null;
     let viewMode = "consecutive"; // "consecutive" | "top5"
     let doubleOnly = false;
     let sortKey = "inst_amt";     // 기본 정렬: 기관 누적 순매수 금액
     let sortDir = "desc";         // 내림차순
     const expandedCodes = new Set();
+
+    function getMarketsMap() {
+      if (appData && appData.markets) {
+        return appData.markets;
+      }
+      return {
+        KOSDAQ: {
+          key: "KOSDAQ",
+          name: "코스닥",
+          label: "코스닥 (KOSDAQ)",
+          short_label: "KOSDAQ",
+          summary: appData?.summary || {},
+          sector_order: appData?.sector_order || Object.keys(appData?.sectors || {}),
+          sectors: appData?.sectors || {},
+        },
+      };
+    }
+
+    function getMarketOrder() {
+      if (appData && Array.isArray(appData.market_order) && appData.market_order.length) {
+        return appData.market_order;
+      }
+      return Object.keys(getMarketsMap());
+    }
+
+    function getActiveMarketData() {
+      const map = getMarketsMap();
+      return map[activeMarket] || map[Object.keys(map)[0]];
+    }
 
     const SORT_LABELS = {
       current_price: "현재가",
@@ -1547,11 +1671,55 @@
       });
     }
 
+    function renderMarketSwitcher() {
+      const tabsEl = document.getElementById("marketTabs");
+      const noteEl = document.getElementById("marketMetaNote");
+      const marketsMap = getMarketsMap();
+      const order = getMarketOrder();
+
+      tabsEl.innerHTML = order.map((mKey) => {
+        const m = marketsMap[mKey];
+        const isActive = mKey === activeMarket;
+        const activeCls = isActive ? (mKey === "KOSPI" ? "active-kospi" : "active-kosdaq") : "";
+        const mSum = m.summary || {};
+        const consecCnt = mSum.total_consecutive_5d ?? 0;
+        const doubleCnt = mSum.total_double_buy ?? 0;
+        return `
+          <button class="market-btn ${activeCls}" type="button" role="tab" aria-selected="${isActive}" data-market="${mKey}">
+            <span>${m.label || mKey}</span>
+            <span class="market-pill">5일+ ${consecCnt}</span>
+            ${doubleCnt > 0 ? `<span class="market-pill hot">🔥 ${doubleCnt}</span>` : ""}
+          </button>
+        `;
+      }).join("");
+
+      tabsEl.querySelectorAll(".market-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectMarket(btn.dataset.market);
+        });
+      });
+
+      const curM = getActiveMarketData();
+      const curSum = curM.summary || {};
+      document.getElementById("metaDoubleLabel").textContent = `🔥 ${curM.name || curM.key} 쌍끌이`;
+      document.getElementById("metaDoubleBuy").textContent = `${curSum.total_double_buy ?? 0}종목`;
+      noteEl.innerHTML = `
+        <span>현재 시장: <strong>${curM.label || curM.key}</strong></span>
+        <span>·</span>
+        <span>추적 <strong>${curSum.total_tracked ?? 0}종목</strong></span>
+        <span>·</span>
+        <span>5일+ 연속 <strong class="up">${curSum.total_consecutive_5d ?? 0}종목</strong></span>
+        <span>·</span>
+        <span>평일 15:28 KST 자동 갱신</span>
+      `;
+    }
+
     function renderKpis() {
       const grid = document.getElementById("kpiGrid");
-      const order = appData.sector_order || Object.keys(appData.sectors);
+      const mData = getActiveMarketData();
+      const order = mData.sector_order || Object.keys(mData.sectors || {});
       grid.innerHTML = order.map((secName) => {
-        const sec = appData.sectors[secName];
+        const sec = mData.sectors[secName];
         const isSelected = secName === activeSector;
         const cnt = sec.consecutive_count;
         const dbCnt = sec.double_buy_count || 0;
@@ -1584,9 +1752,10 @@
 
     function renderTabs() {
       const tabsEl = document.getElementById("sectorTabs");
-      const order = appData.sector_order || Object.keys(appData.sectors);
+      const mData = getActiveMarketData();
+      const order = mData.sector_order || Object.keys(mData.sectors || {});
       tabsEl.innerHTML = order.map((secName) => {
-        const sec = appData.sectors[secName];
+        const sec = mData.sectors[secName];
         const isActive = secName === activeSector;
         return `
           <button class="tab-btn ${isActive ? "active" : ""}" type="button" role="tab" aria-selected="${isActive}" data-sector="${secName}">
@@ -1604,7 +1773,9 @@
     }
 
     function renderTable() {
-      const sec = appData.sectors[activeSector];
+      const mData = getActiveMarketData();
+      const marketName = mData.name || mData.key;
+      const sec = mData.sectors[activeSector];
       const notice = document.getElementById("noticeBanner");
       const titleEl = document.getElementById("panelTitle");
       const captionEl = document.getElementById("panelCaption");
@@ -1626,7 +1797,7 @@
         } else {
           rows = top5List;
           isFallback = true;
-          notice.textContent = `※ [${activeSector}] 섹터에서 현재 5거래일 이상 연속 순매수 종목이 없어, 최근 5거래일 기관 누적 순매수 상위 종목을 표시합니다.`;
+          notice.textContent = `※ [${marketName} · ${activeSector}] 섹터에서 현재 5거래일 이상 연속 순매수 종목이 없어, 최근 5거래일 기관 누적 순매수 상위 종목을 표시합니다.`;
           notice.classList.add("show");
         }
       } else {
@@ -1666,11 +1837,11 @@
       const sortLabel = `${SORT_LABELS[sortKey] || "기관 누적 순매수 금액"} ${sortDir === "desc" ? "높은 순" : "낮은 순"}`;
 
       if (!isFallback) {
-        titleEl.textContent = `[${activeSector}] 기관 5거래일+ 연속 순매수 종목 (${rows.length}건${doubleOnly ? " · 쌍끌이 필터" : ""})`;
-        captionEl.textContent = `현재 정렬: ${sortLabel} · 종목 행 클릭 시 7거래일 상세 표 펼치기`;
+        titleEl.textContent = `[${marketName} · ${activeSector}] 기관 5거래일+ 연속 순매수 종목 (${rows.length}건${doubleOnly ? " · 쌍끌이 필터" : ""})`;
+        captionEl.textContent = `현재 정렬: ${sortLabel} · 종목 행 클릭 시 보유현황 및 7거래일 상세 펼치기`;
       } else {
-        titleEl.textContent = `[${activeSector}] 최근 5거래일 기관 누적 순매수 상위 종목 (${rows.length}건${doubleOnly ? " · 쌍끌이 필터" : ""})`;
-        captionEl.textContent = `현재 정렬: ${sortLabel} · 종목 행 클릭 시 7거래일 상세 표 펼치기`;
+        titleEl.textContent = `[${marketName} · ${activeSector}] 최근 5거래일 기관 누적 순매수 상위 종목 (${rows.length}건${doubleOnly ? " · 쌍끌이 필터" : ""})`;
+        captionEl.textContent = `현재 정렬: ${sortLabel} · 종목 행 클릭 시 보유현황 및 7거래일 상세 펼치기`;
       }
 
       if (!rows.length) {
@@ -1753,6 +1924,25 @@
       }).join("");
     }
 
+    function selectMarket(marketKey) {
+      const map = getMarketsMap();
+      if (!map[marketKey]) return;
+      activeMarket = marketKey;
+      const mData = getActiveMarketData();
+      const order = mData.sector_order || Object.keys(mData.sectors || {});
+      if (!activeSector || !mData.sectors[activeSector]) {
+        activeSector = order[0];
+      }
+      viewMode = "consecutive";
+      sortKey = "inst_amt";
+      sortDir = "desc";
+      expandedCodes.clear();
+      renderMarketSwitcher();
+      renderKpis();
+      renderTabs();
+      renderTable();
+    }
+
     function selectSector(sectorName) {
       activeSector = sectorName;
       viewMode = "consecutive";
@@ -1766,15 +1956,17 @@
 
     function initDashboard(data) {
       appData = data;
-      document.getElementById("metaDoubleBuy").textContent = `${data.summary?.total_double_buy ?? 0}종목`;
       document.getElementById("metaTradeDate").textContent = data.latest_trade_date || "-";
       document.getElementById("metaUpdatedAt").textContent = (data.updated_at || "-") + " KST";
       const capSrc = data.data_sources?.market_cap_foreign ? ` | 시총·외국인: ${data.data_sources.market_cap_foreign}` : "";
       document.getElementById("footerSource").textContent =
         `데이터 출처: ${data.data_sources?.flow || "-"}${capSrc} | 컨센서스: ${data.data_sources?.consensus || "-"}`;
 
-      const order = data.sector_order || Object.keys(data.sectors || {});
-      activeSector = order[0];
+      const mOrder = getMarketOrder();
+      activeMarket = mOrder[0] || "KOSDAQ";
+      const mData = getActiveMarketData();
+      const sOrder = mData.sector_order || Object.keys(mData.sectors || {});
+      activeSector = sOrder[0];
 
       document.getElementById("modeConsecutive").addEventListener("click", () => {
         viewMode = "consecutive";
@@ -1803,6 +1995,7 @@
       });
 
       setupTooltipHandlers();
+      renderMarketSwitcher();
       renderKpis();
       renderTabs();
       renderTable();
