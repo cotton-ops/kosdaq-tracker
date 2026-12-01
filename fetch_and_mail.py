@@ -1,13 +1,14 @@
 """
-코스닥(KOSDAQ) · 코스피(KOSPI) 전 종목 자동 스캔 기반
+코스닥(KOSDAQ) · 코스피(KOSPI) Zero-Base 전 종목 자동 스캔 기반
 7대 섹터(반도체, 반도체 기판, 로봇, K-뷰티, K-엔터, 조선, 바이오) 기관·외국인 수급 추적 및 자동 리포트 발송기.
 
-- 하드코딩된 종목 리스트 없이 코스닥·코스피 전체 상장 보통주를 매일 전수 스캔합니다.
-- 1차 필터: 기준 거래일 시점 '기관 5거래일 이상 연속 순매수' 조건을 충족하는 종목만 추출합니다.
-- 2차 분류: 네이버 금융 공식 업종·테마 카탈로그 + 기업개요(WiseReport) + Open DART 기업개황(선택)을
-  종합 분석해 7대 섹터에 자동 배정합니다.
-- 3차 정렬/제한: 각 시장(코스닥/코스피) 7개 섹터별로 시가총액(억 원) 내림차순 상위 1~10위만 저장·표시합니다.
-- 수집 결과는 data.json / data.js에 저장하고, Gmail(SMTP 587)로 HTML 리포트를 발송합니다.
+- 고정 종목 리스트/딕셔너리 및 이전 data.json 참조 없이, 실행 시점마다 백지상태(Zero-Base)에서 새로 스캔합니다.
+- Step 1 (전 종목 시총 로드): pykrx.stock.get_market_cap(latest_date, market='KOSDAQ'/'KOSPI') 우선 로드 (불가 시 네이버 전 종목 시총 API 폴백)
+- Step 2 (1차 필터): 시가총액 2,000억 원 미만, 스팩(SPAC), 리츠, 우선주, ETF/ETN, 거래정지 종목 제외
+- Step 3 (2차 필터): 섹터 제한 없이 남은 전 종목의 최근 5거래일 기관 순매수량(>0) 연속 충족 종목 전수 추출
+- Step 4 (7대 섹터 자동 분류): 네이버 금융 업종·테마 + 기업개요(WiseReport) + Open DART 기업개황으로 7대 섹터 매칭 (기타 업종 제외)
+- Step 5 (순위 정렬 및 TOP 10): 시장·섹터별 (-inst_net_buy_amount, -market_cap) 정렬 TOP 1~10 및
+  Step 2 전 종목 기반 섹터별 기관 보유금액 TOP 1~10을 data.json / data.js에 완전 덮어쓰기 후 Gmail 발송
 """
 
 from __future__ import annotations
@@ -389,82 +390,48 @@ def calc_20d_avg_price(
     return avg_price, gap_pct, len(buy_days)
 
 
-def check_pykrx_available() -> tuple[bool, bool, str | None]:
-    """pykrx KRX 엔드포인트(수급·시총·외국인소진율) 응답 여부를 daemon 스레드 타임아웃 보호 하에 사전 점검합니다."""
-    result: dict[str, Any] = {"done": False, "use_flow": False, "use_cap": False, "last_dt": None}
-
-    def _probe() -> None:
-        try:
-            from pykrx import stock
-
-            today = datetime.datetime.now(KST).date()
-            end_str = today.strftime("%Y%m%d")
-            start_str = (today - datetime.timedelta(days=14)).strftime("%Y%m%d")
-            use_flow = False
-            use_cap = False
-            last_dt: str | None = None
-
-            try:
-                df_cap = stock.get_market_cap_by_date(start_str, end_str, "058470")
-                df_frgn = stock.get_exhaustion_rates_of_foreign_investment_by_date(start_str, end_str, "058470")
-                if (
-                    df_cap is not None
-                    and not df_cap.empty
-                    and "시가총액" in df_cap.columns
-                    and df_frgn is not None
-                    and not df_frgn.empty
-                    and "보유수량" in df_frgn.columns
-                ):
-                    use_cap = True
-                    last_dt = df_cap.index[-1].strftime("%Y%m%d")
-            except Exception:
-                use_cap = False
-
-            try:
-                df_val = stock.get_market_trading_value_by_date(start_str, end_str, "058470")
-                if df_val is not None and not df_val.empty and "기관합계" in df_val.columns:
-                    use_flow = True
-                    last_dt = df_val.index[-1].strftime("%Y%m%d")
-            except Exception:
-                use_flow = False
-
-            result["use_flow"] = use_flow
-            result["use_cap"] = use_cap
-            result["last_dt"] = last_dt
-        except Exception:
-            pass
-        finally:
-            result["done"] = True
-
-    probe_thread = threading.Thread(target=_probe, daemon=True)
-    probe_thread.start()
-    probe_thread.join(timeout=8)
-
-    if not result["done"]:
-        logger.info("pykrx KRX 사전 점검 타임아웃(8초) -> 네이버 금융 API 모드로 전환합니다.")
-        return False, False, None
-
-    if result["use_flow"] or result["use_cap"]:
-        logger.info(
-            "pykrx KRX 연결 점검 완료 (수급=%s, 시총/외국인=%s, 최근 거래일=%s)",
-            result["use_flow"],
-            result["use_cap"],
-            result["last_dt"],
-        )
-        return result["use_flow"], result["use_cap"], result["last_dt"]
-
-    logger.info("pykrx KRX 응답 없음 -> 네이버 금융 API 모드로 전 종목 스캔합니다.")
-    return False, False, None
+EXCLUDED_NAME_TOKENS: tuple[str, ...] = (
+    "스팩",
+    "SPAC",
+    "리츠",
+    "REIT",
+    "인프라",
+    "ETF",
+    "ETN",
+    "KODEX",
+    "TIGER",
+    "KBSTAR",
+    "RISE",
+    "ACE",
+    "SOL",
+    "HANARO",
+    "ARIRANG",
+    "PLUS",
+    "KOSEF",
+    "KIWOOM",
+    "TIMEFOLIO",
+    "WOORI",
+    "KOACT",
+    "FOCUS",
+    "TREX",
+    "마이티",
+    "마이다스",
+    "우B",
+    "우C",
+    "(우)",
+    "우선주",
+)
 
 
 def is_excluded_name_or_code(code: str, name: str) -> bool:
-    """스팩(SPAC)·리츠·우선주 등 비보통주 제외 판별."""
-    if len(code) != 6 or not name:
+    """스팩(SPAC)·리츠·우선주·ETF/ETN 등 비보통주 제외 판별."""
+    if len(code) != 6 or not code.isdigit() or not name:
         return True
+    # 한국 거래소 보통주 코드는 끝자리 '0' (5/7/8/9/K/L 등은 우선주·신주인수권 등)
     if code[-1] != "0":
         return True
-    excluded_name_tokens = ("스팩", "SPAC", "리츠", "인프라", "우B", "(우)")
-    if any(tok in name for tok in excluded_name_tokens):
+    upper_name = name.upper()
+    if any(tok.upper() in upper_name for tok in EXCLUDED_NAME_TOKENS):
         return True
     return False
 
@@ -481,64 +448,151 @@ def is_ordinary_listed_stock(item: dict[str, Any]) -> bool:
     return not is_excluded_name_or_code(code, name)
 
 
-def fetch_pykrx_market_cap_prefilter(latest_ymd: str) -> dict[str, list[dict[str, Any]]] | None:
-    """pykrx.stock.get_market_cap(latest_date, market='KOSDAQ'/'KOSPI')로 시총 2,000억 원 이상 보통주를 일괄 사전 필터링합니다."""
-    try:
-        from pykrx import stock
-
-        by_market: dict[str, list[dict[str, Any]]] = {m: [] for m in MARKET_ORDER}
-        for mkt in MARKET_ORDER:
-            df = stock.get_market_cap(latest_ymd, market=mkt)
-            if df is None or df.empty or "시가총액" not in df.columns:
-                return None
-            df_filtered = df[df["시가총액"] >= MIN_MARKET_CAP_KRW]
-            for ticker, row in df_filtered.iterrows():
-                code = str(ticker).strip()
-                if len(code) != 6 or code[-1] != "0":
-                    continue
-                name = str(stock.get_market_ticker_name(code) or code).strip()
-                if is_excluded_name_or_code(code, name):
-                    continue
-                mcap_eok = round(float(row["시가총액"]) / 1e8, 1)
-                cp = int(round(float(row["종가"]))) if "종가" in df.columns and row["종가"] else None
-                by_market[mkt].append(
-                    {
-                        "market": mkt,
-                        "code": code,
-                        "name": name,
-                        "current_price": cp,
-                        "change_pct": None,
-                        "market_cap_eok": mcap_eok,
-                    }
-                )
-        if by_market["KOSDAQ"] or by_market["KOSPI"]:
-            logger.info(
-                "pykrx 시총 일괄조회 사전 필터 완료 (시총 %.0f억 원+): 총 %d종목 (코스닥 %d종목 · 코스피 %d종목)",
-                MIN_MARKET_CAP_EOK,
-                sum(len(v) for v in by_market.values()),
-                len(by_market["KOSDAQ"]),
-                len(by_market["KOSPI"]),
-            )
-            return by_market
-    except Exception as exc:
-        logger.info("pykrx 시총 일괄조회 불가(%s) -> 네이버 시총순 조기종료 스캔으로 전환합니다.", exc)
-    return None
-
-
-def fetch_all_listed_stocks(
-    use_pykrx_cap: bool = False,
-    pykrx_end_ymd: str | None = None,
-) -> tuple[dict[str, list[dict[str, Any]]], str]:
+def _try_pykrx_zero_base_load(
+    today_date: datetime.date,
+) -> dict[str, Any]:
     """
-    코스닥(KOSDAQ)·코스피(KOSPI) 전체 종목 시가총액에서 2,000억 원 이상 활성 보통주만 1차 사전 필터링합니다.
-    pykrx.stock.get_market_cap()을 우선 시도하고, 불가 시 네이버 시총순 API(2,000억 미만 도달 시 조기 종료)로 폴백합니다.
+    Step 1 & 2 (pykrx 우선): 하드코딩 종목 없이 pykrx.stock.get_market_cap(latest_date, market='KOSDAQ'/'KOSPI')로
+    당일 상장 전체 종목을 로드한 뒤 시총 2,000억 원 이상 활성 보통주만 1차 필터링합니다.
+    (KRX 네트워크 지연/차단 대비 daemon 스레드 12초 타임아웃 보호)
     """
-    if use_pykrx_cap and pykrx_end_ymd:
-        krx_res = fetch_pykrx_market_cap_prefilter(pykrx_end_ymd)
-        if krx_res is not None:
-            return krx_res, "pykrx"
+    result: dict[str, Any] = {
+        "done": False,
+        "ok": False,
+        "by_market": None,
+        "raw_counts": {m: 0 for m in MARKET_ORDER},
+        "use_flow": False,
+        "use_cap": False,
+        "last_dt": None,
+        "error": None,
+    }
 
+    def _worker() -> None:
+        try:
+            from pykrx import stock
+
+            # 최근 영업일 탐색 (주말·공휴일 자동 보정, 하드코딩 종목 미사용)
+            latest_ymd: str | None = None
+            dfs_by_market: dict[str, Any] = {}
+            for offset in range(0, 8):
+                cand_ymd = (today_date - datetime.timedelta(days=offset)).strftime("%Y%m%d")
+                try:
+                    df_kq = stock.get_market_cap(cand_ymd, market="KOSDAQ")
+                    if df_kq is None or df_kq.empty or "시가총액" not in df_kq.columns:
+                        continue
+                    if float(df_kq["시가총액"].sum()) <= 0:
+                        continue
+                    df_ks = stock.get_market_cap(cand_ymd, market="KOSPI")
+                    if df_ks is None or df_ks.empty or "시가총액" not in df_ks.columns:
+                        continue
+                    latest_ymd = cand_ymd
+                    dfs_by_market = {"KOSDAQ": df_kq, "KOSPI": df_ks}
+                    break
+                except Exception as exc:
+                    result["error"] = str(exc)
+                    break
+
+            if not latest_ymd or not dfs_by_market:
+                return
+
+            by_market: dict[str, list[dict[str, Any]]] = {m: [] for m in MARKET_ORDER}
+            raw_counts: dict[str, int] = {m: 0 for m in MARKET_ORDER}
+
+            for mkt in MARKET_ORDER:
+                df = dfs_by_market[mkt]
+                raw_counts[mkt] = int(len(df))
+                df_filtered = df[df["시가총액"] >= MIN_MARKET_CAP_KRW]
+                for ticker, row in df_filtered.iterrows():
+                    code = str(ticker).strip()
+                    if len(code) != 6 or not code.isdigit() or code[-1] != "0":
+                        continue
+                    name = str(stock.get_market_ticker_name(code) or code).strip()
+                    if is_excluded_name_or_code(code, name):
+                        continue
+                    mcap_eok = round(float(row["시가총액"]) / 1e8, 1)
+                    cp = int(round(float(row["종가"]))) if "종가" in df.columns and row["종가"] else None
+                    by_market[mkt].append(
+                        {
+                            "market": mkt,
+                            "code": code,
+                            "name": name,
+                            "current_price": cp,
+                            "change_pct": None,
+                            "market_cap_eok": mcap_eok,
+                        }
+                    )
+
+            if not (by_market["KOSDAQ"] or by_market["KOSPI"]):
+                return
+
+            # pykrx 수급·외국인 엔드포인트 가용성 동적 점검 (추출된 첫 번째 종목 코드 사용 — 하드코딩 없음)
+            sample_code = (by_market["KOSDAQ"] or by_market["KOSPI"])[0]["code"]
+            start_ymd = (
+                datetime.datetime.strptime(latest_ymd, "%Y%m%d").date() - datetime.timedelta(days=14)
+            ).strftime("%Y%m%d")
+            use_flow = False
+            try:
+                df_val = stock.get_market_trading_value_by_date(start_ymd, latest_ymd, sample_code)
+                if df_val is not None and not df_val.empty and "기관합계" in df_val.columns:
+                    use_flow = True
+            except Exception:
+                use_flow = False
+
+            result["ok"] = True
+            result["by_market"] = by_market
+            result["raw_counts"] = raw_counts
+            result["use_flow"] = use_flow
+            result["use_cap"] = True
+            result["last_dt"] = latest_ymd
+        except Exception as exc:
+            result["error"] = str(exc)
+        finally:
+            result["done"] = True
+
+    t = threading.Thread(target=_worker, daemon=True)
+    t.start()
+    t.join(timeout=12)
+
+    if not result["done"]:
+        logger.info("Step 1 pykrx 전 종목 시총 조회 타임아웃(12초) -> 네이버 전 종목 시총 API로 Zero-Base 폴백합니다.")
+    elif not result["ok"]:
+        logger.info(
+            "Step 1 pykrx 전 종목 시총 조회 불가(%s) -> 네이버 전 종목 시총 API로 Zero-Base 폴백합니다.",
+            result.get("error") or "KRX 응답 없음",
+        )
+    return result
+
+
+def step1_and_step2_zero_base_scan(
+    today_date: datetime.date,
+) -> tuple[dict[str, list[dict[str, Any]]], dict[str, int], str, bool, bool, str | None]:
+    """
+    Step 1 (전 종목 시총 로드) + Step 2 (1차 필터: 시총 2,000억 미만·스팩·리츠·우선주·ETF/ETN 제외).
+    pykrx.stock.get_market_cap()을 최우선 시도하고, KRX 차단 시 네이버 금융 전 종목 시총 API로 백지상태 스캔합니다.
+    """
+    krx = _try_pykrx_zero_base_load(today_date)
+    if krx["ok"] and krx["by_market"] is not None:
+        by_market = krx["by_market"]
+        raw_counts = krx["raw_counts"]
+        logger.info(
+            "[Step 1] pykrx 전 종목 로드 완료: 총 %d종목 (코스닥 %d · 코스피 %d) [기준일 %s]",
+            sum(raw_counts.values()),
+            raw_counts["KOSDAQ"],
+            raw_counts["KOSPI"],
+            krx["last_dt"],
+        )
+        logger.info(
+            "[Step 2] 1차 필터 완료 (시총 %.0f억+ 보통주, 스팩/리츠/우선주/ETF·ETN 제외): 총 %d종목 (코스닥 %d · 코스피 %d)",
+            MIN_MARKET_CAP_EOK,
+            sum(len(v) for v in by_market.values()),
+            len(by_market["KOSDAQ"]),
+            len(by_market["KOSPI"]),
+        )
+        return by_market, raw_counts, "pykrx", bool(krx["use_flow"]), bool(krx["use_cap"]), krx["last_dt"]
+
+    # 폴백: 네이버 금융 전 종목 시총 API (전체 상장 종목 수 totalCount 집계 + 시총 2,000억+ 필터)
     by_market: dict[str, list[dict[str, Any]]] = {m: [] for m in MARKET_ORDER}
+    raw_counts: dict[str, int] = {m: 0 for m in MARKET_ORDER}
     sess = requests.Session()
     try:
         for mkt in MARKET_ORDER:
@@ -550,9 +604,15 @@ def fetch_all_listed_stocks(
                 if resp.status_code != 200 or not resp.text.strip():
                     break
                 payload = resp.json()
+                if page == 1:
+                    tc = parse_number(payload.get("totalCount"))
+                    if tc is not None and tc > 0:
+                        raw_counts[mkt] = tc
                 batch = payload.get("stocks") or []
                 if not batch:
                     break
+                if raw_counts[mkt] == 0:
+                    raw_counts[mkt] += len(batch)
                 reached_below_threshold = False
                 for s in batch:
                     mcap_raw = parse_number(s.get("marketValueRaw"))
@@ -601,13 +661,19 @@ def fetch_all_listed_stocks(
         sess.close()
 
     logger.info(
-        "1차 시총 사전 필터 완료 (시총 %.0f억 원+ 보통주): 총 %d종목 (코스닥 %d종목 · 코스피 %d종목)",
+        "[Step 1] 네이버 전 종목 시총 로드 완료: 총 %d종목 (코스닥 %d · 코스피 %d)",
+        sum(raw_counts.values()),
+        raw_counts["KOSDAQ"],
+        raw_counts["KOSPI"],
+    )
+    logger.info(
+        "[Step 2] 1차 필터 완료 (시총 %.0f억+ 보통주, 스팩/리츠/우선주/ETF·ETN 제외): 총 %d종목 (코스닥 %d · 코스피 %d)",
         MIN_MARKET_CAP_EOK,
         sum(len(v) for v in by_market.values()),
         len(by_market["KOSDAQ"]),
         len(by_market["KOSPI"]),
     )
-    return by_market, "naver"
+    return by_market, raw_counts, "naver", False, False, None
 
 
 def scan_5d_consecutive_inst(
@@ -826,19 +892,23 @@ def format_auto_specialty(tags: list[str], ind_name: str | None = None) -> str:
     return " · ".join(cleaned[:2])
 
 
-def classify_passed_stocks(
-    passed_stocks: list[dict[str, Any]],
+def classify_stocks_to_7_sectors(
+    target_stocks: list[dict[str, Any]],
     code_sector_tags: dict[str, dict[str, list[str]]],
     code_industry_name: dict[str, str],
-) -> tuple[dict[str, dict[str, list[dict[str, Any]]]], bool]:
-    """1차 통과 종목을 네이버 업종·테마 + 기업개요(WiseReport) + Open DART(선택)으로 7대 섹터 자동 분류합니다."""
-    load_dotenv(BASE_DIR / ".env", override=False)
-    dart_api_key = os.getenv("OPENDART_API_KEY", "").strip()
-    dart_corp_map = load_opendart_corp_map(dart_api_key) if dart_api_key else {}
-    used_dart = bool(dart_corp_map)
-
-    # 네이버 업종/테마 카탈로그에 없는 1차 통과 종목만 기업개요/DART 보완 분석 (속도 & 정확도 동시 확보)
-    unmapped = [s for s in passed_stocks if s["code"] not in code_sector_tags]
+    dart_api_key: str,
+    dart_corp_map: dict[str, str],
+    enrich_cache: dict[str, dict[str, list[str]]],
+    stage_label: str = "Step 4",
+) -> dict[str, dict[str, list[dict[str, Any]]]]:
+    """
+    대상 종목들을 네이버 금융 업종·테마 + 기업개요(WiseReport) + Open DART 기업개황으로
+    7대 섹터에 자동 분류합니다 (7대 섹터 외 기타 업종 자동 제외).
+    """
+    used_dart = bool(dart_api_key and dart_corp_map)
+    unmapped = [
+        s for s in target_stocks if s["code"] not in code_sector_tags and s["code"] not in enrich_cache
+    ]
 
     def _enrich_unmapped(stock_meta: dict[str, Any]) -> tuple[str, dict[str, list[str]]]:
         code = stock_meta["code"]
@@ -863,26 +933,28 @@ def classify_passed_stocks(
                 matched[sector] = hits
         return code, matched
 
-    enriched_map: dict[str, dict[str, list[str]]] = {}
     if unmapped:
-        with ThreadPoolExecutor(max_workers=16) as executor:
+        newly_mapped = 0
+        with ThreadPoolExecutor(max_workers=20) as executor:
             for code, m_sec in executor.map(_enrich_unmapped, unmapped):
+                enrich_cache[code] = m_sec
                 if m_sec:
-                    enriched_map[code] = m_sec
+                    newly_mapped += 1
         logger.info(
-            "기업개요·사업내용 보완 분류 완료: 미분류 후보 %d종목 중 %d종목 추가 매핑",
+            "[%s] 기업개요(WiseReport)·Open DART 보완 분류 완료: 미분류 %d종목 중 %d종목 추가 매핑",
+            stage_label,
             len(unmapped),
-            len(enriched_map),
+            newly_mapped,
         )
 
     classified: dict[str, dict[str, list[dict[str, Any]]]] = {
         m: {s: [] for s in SECTOR_ORDER} for m in MARKET_ORDER
     }
 
-    for s_meta in passed_stocks:
+    for s_meta in target_stocks:
         code = s_meta["code"]
         mkt = s_meta["market"]
-        sec_map = code_sector_tags.get(code) or enriched_map.get(code)
+        sec_map = code_sector_tags.get(code) or enrich_cache.get(code)
         if not sec_map:
             continue
         ind_name = code_industry_name.get(code)
@@ -898,7 +970,7 @@ def classify_passed_stocks(
                 }
             )
 
-    return classified, used_dart
+    return classified
 
 
 def fetch_pykrx_market_cap_and_foreign(code: str, end_ymd: str) -> dict[str, Any]:
@@ -1476,29 +1548,110 @@ def analyze_stock_inst_holding_fast(
         return None
 
 
+def print_pipeline_verification_report(
+    payload: dict[str, Any],
+    raw_listed_counts: dict[str, int],
+    listed_by_market: dict[str, list[dict[str, Any]]],
+    passed_stocks: list[dict[str, Any]],
+    prefilter_source: str,
+) -> None:
+    """터미널 및 GitHub Actions 로그에서 단계별 Zero-Base 스캔 결과를 한눈에 검증할 수 있도록 출력합니다."""
+    total_raw = sum(raw_listed_counts.values())
+    total_step2 = sum(len(v) for v in listed_by_market.values())
+    total_step3 = len(passed_stocks)
+    step3_kq = sum(1 for x in passed_stocks if x["market"] == "KOSDAQ")
+    step3_ks = sum(1 for x in passed_stocks if x["market"] == "KOSPI")
+    summary = payload["summary"]
+
+    lines: list[str] = [
+        "",
+        "=" * 92,
+        f"[Zero-Base 전 종목 스캔 파이프라인 검증 요약] 기준 거래일: {payload['latest_trade_date']} | 소스: {prefilter_source}",
+        "-" * 92,
+        f"  Step 1. 전체 상장 종목 로드       : {total_raw:,}종목 (코스닥 {raw_listed_counts.get('KOSDAQ', 0):,} · 코스피 {raw_listed_counts.get('KOSPI', 0):,})",
+        f"  Step 2. 1차 필터 (시총 2,000억+)  : {total_step2:,}종목 (코스닥 {len(listed_by_market.get('KOSDAQ', [])):,} · 코스피 {len(listed_by_market.get('KOSPI', [])):,})  [스팩·리츠·우선주·ETF/ETN 제외]",
+        f"  Step 3. 2차 필터 (기관 5일 연속)  : {total_step3:,}종목 (코스닥 {step3_kq:,} · 코스피 {step3_ks:,})  [섹터 제한 없이 전수 추출]",
+        f"  Step 4~5. 7대 섹터 TOP 10 최종    : 고유 {summary['total_consecutive_5d']:,}종목 (쌍끌이 🔥 {summary['total_double_buy']:,}종목)",
+        "-" * 92,
+        "[7개 섹터별 최종 매칭 종목 리스트 (기관 순매수 금액순 TOP 10)]",
+    ]
+
+    for mkt in MARKET_ORDER:
+        m_data = payload["markets"][mkt]
+        lines.append(f"\n  ▶ {m_data['label']} (TOP 10 고유 {m_data['summary']['total_consecutive_5d']}종목)")
+        for sector in SECTOR_ORDER:
+            sec = m_data["sectors"][sector]
+            stocks = sec["consecutive_stocks"]
+            total_m = sec["consecutive_total_count"]
+            if not stocks:
+                lines.append(f"    - [{sector}] 매칭 0종목")
+                continue
+            item_summaries = [
+                f"{it['rank']}위 {it['name']}({it['code']}, {it['consecutive_days']}일, 기관 {it['streak_net_buy_eok']:+.1f}억, 시총 {it['market_cap_eok']:,.0f}억)"
+                for it in stocks
+            ]
+            lines.append(f"    - [{sector}] 매칭 {total_m}종목 → TOP {len(stocks)}:")
+            lines.append("        " + " / ".join(item_summaries))
+
+    lines.append("\n" + "-" * 92)
+    lines.append("[추가: 7개 섹터별 기관 보유금액 상위 TOP 1~10 (Step 2 전 종목 기반, 60거래일 추정)]")
+    for mkt in MARKET_ORDER:
+        m_data = payload["markets"][mkt]
+        lines.append(f"\n  ▶ {m_data['label']}")
+        for sector in SECTOR_ORDER:
+            sec = m_data["sectors"][sector]
+            h_list = sec["inst_holding_top10"]
+            if not h_list:
+                lines.append(f"    - [{sector}] 보유 양수 종목 없음")
+                continue
+            top_preview = ", ".join(
+                f"{it['rank']}위 {it['name']}({it['inst_holding_eok']:,.0f}억)"
+                for it in h_list[:5]
+            )
+            lines.append(f"    - [{sector}] 총 {sec['inst_holding_total_count']}종목 중 TOP {len(h_list)}: {top_preview} ...")
+
+    lines.append("=" * 92 + "\n")
+    print("\n".join(lines), flush=True)
+
+
 def collect_all_sectors() -> dict[str, Any]:
     now = datetime.datetime.now(KST)
     today_ymd = now.strftime("%Y%m%d")
-    use_pykrx_flow, use_pykrx_cap, pykrx_end_ymd = check_pykrx_available()
 
-    # 1. 시가총액 2,000억 원 이상 활성 보통주 1차 사전 필터링 (pykrx.stock.get_market_cap 우선, 불가 시 네이버 폴백)
-    listed_by_market, prefilter_source = fetch_all_listed_stocks(
-        use_pykrx_cap=use_pykrx_cap,
-        pykrx_end_ymd=pykrx_end_ymd,
-    )
+    # Step 1 (전 종목 시총 로드) + Step 2 (1차 필터: 시총 2,000억+ 보통주, 스팩/리츠/우선주/ETF·ETN 제외)
+    (
+        listed_by_market,
+        raw_listed_counts,
+        prefilter_source,
+        use_pykrx_flow,
+        use_pykrx_cap,
+        pykrx_end_ymd,
+    ) = step1_and_step2_zero_base_scan(now.date())
     all_stocks = listed_by_market["KOSDAQ"] + listed_by_market["KOSPI"]
 
-    # 2. 시총 2,000억+ 모수 대상 기관 5거래일 이상 연속 순매수 스캔
+    # Step 3 (2차 필터 - 핵심): 섹터 제한 없이 Step 2 전 종목에서 기관 5거래일 연속 순매수(>0) 전수 추출
     passed_stocks = scan_5d_consecutive_inst(all_stocks, today_ymd)
 
-    # 3. 네이버 금융 업종·테마 동적 카탈로그 + 기업개요/Open DART 기반 7대 섹터 자동 분류
+    # Step 4 (7개 섹터 자동 분류): 네이버 금융 업종·테마 동적 카탈로그 + 기업개요(WiseReport) + Open DART 기업개황
+    load_dotenv(BASE_DIR / ".env", override=False)
+    dart_api_key = os.getenv("OPENDART_API_KEY", "").strip()
+    dart_corp_map = load_opendart_corp_map(dart_api_key) if dart_api_key else {}
+    used_dart = bool(dart_corp_map)
+
     code_sector_tags, code_industry_name = build_dynamic_sector_catalog()
-    classified, used_dart = classify_passed_stocks(
-        passed_stocks, code_sector_tags, code_industry_name
+    enrich_cache: dict[str, dict[str, list[str]]] = {}
+
+    classified = classify_stocks_to_7_sectors(
+        passed_stocks,
+        code_sector_tags,
+        code_industry_name,
+        dart_api_key=dart_api_key,
+        dart_corp_map=dart_corp_map,
+        enrich_cache=enrich_cache,
+        stage_label="Step 4-5일연속",
     )
 
-    # 4. 7대 섹터에 분류된 모든 통과 종목(시총 2,000억+ & 5일+ 연속) 중복 제거 후 정밀 데이터 수집
-    #    (1차 정렬 기준이 '기관 누적 순매수 금액순'이므로 모든 매칭 종목을 정밀 수집한 뒤 정렬·TOP 10 절삭)
+    # Step 5-1: 7대 섹터에 분류된 모든 5일 연속 통과 종목 중복 제거 후 정밀 데이터 수집
     total_sector_matched: dict[str, dict[str, int]] = {
         m: {s: 0 for s in SECTOR_ORDER} for m in MARKET_ORDER
     }
@@ -1513,7 +1666,7 @@ def collect_all_sectors() -> dict[str, Any]:
                     unique_target_metas[item["code"]] = item
 
     logger.info(
-        "7대 섹터 매칭 %d개 고유 종목 정밀 수집 시작 (기관 누적 순매수·보유현황·평단가)...",
+        "[Step 5] 7대 섹터 매칭 %d개 고유 종목 정밀 수집 시작 (기관 누적 순매수·보유현황·평단가)...",
         len(unique_target_metas),
     )
 
@@ -1541,44 +1694,17 @@ def collect_all_sectors() -> dict[str, Any]:
         d["latest_trade_date"] for d in detail_by_code.values() if d.get("latest_trade_date")
     ]
 
-    # 5. 별도 집계: 각 시장·섹터별 시총 2,000억+ 전체 종목 대상 '기관 보유평가금액 상위 1~10위' 산출
-    holding_sector_cands: dict[str, dict[str, list[dict[str, Any]]]] = {
-        m: {s: [] for s in SECTOR_ORDER} for m in MARKET_ORDER
-    }
-    seen_in_holding_sector: dict[tuple[str, str], set[str]] = {
-        (m, s): set() for m in MARKET_ORDER for s in SECTOR_ORDER
-    }
-
-    # 5-1. 기존 5일 연속 통과 및 보완 분류 종목 포함
-    for mkt in MARKET_ORDER:
-        for sector in SECTOR_ORDER:
-            for item in classified[mkt][sector]:
-                c = item["code"]
-                if c not in seen_in_holding_sector[(mkt, sector)]:
-                    seen_in_holding_sector[(mkt, sector)].add(c)
-                    holding_sector_cands[mkt][sector].append(item)
-
-    # 5-2. 시총 2,000억+ 전체 종목 중 네이버 업종·테마 카탈로그에 매핑된 모든 7대 섹터 종목 포함
-    for s_meta in all_stocks:
-        code = s_meta["code"]
-        mkt = s_meta["market"]
-        sec_map = code_sector_tags.get(code)
-        if not sec_map:
-            continue
-        ind_name = code_industry_name.get(code)
-        for sector, tags in sec_map.items():
-            if sector not in holding_sector_cands[mkt]:
-                continue
-            if code in seen_in_holding_sector[(mkt, sector)]:
-                continue
-            seen_in_holding_sector[(mkt, sector)].add(code)
-            holding_sector_cands[mkt][sector].append(
-                {
-                    **s_meta,
-                    "sector": sector,
-                    "specialty": format_auto_specialty(tags, ind_name),
-                }
-            )
+    # Step 5-2 (추가): Step 2를 통과한 전 종목(시총 2,000억+ 보통주)을 7대 섹터로 신규 분류 후
+    #                 섹터별 '검색일 기준 기관 보유금액 상위 1~10위'를 Zero-Base로 산출
+    holding_sector_cands = classify_stocks_to_7_sectors(
+        all_stocks,
+        code_sector_tags,
+        code_industry_name,
+        dart_api_key=dart_api_key,
+        dart_corp_map=dart_corp_map,
+        enrich_cache=enrich_cache,
+        stage_label="Step 5-보유차트",
+    )
 
     # 이미 정밀 수집된 종목은 재사용하고, 나머지 섹터 소속 종목만 경량 60일 보유현황 병렬 수집
     holding_metrics_by_code: dict[str, dict[str, Any]] = {}
@@ -1611,7 +1737,7 @@ def collect_all_sectors() -> dict[str, Any]:
 
     if missing_holding_metas:
         logger.info(
-            "섹터별 기관 보유금액 TOP 10 집계용 추가 %d개 종목 60거래일 보유현황 수집 시작...",
+            "[Step 5] 섹터별 기관 보유금액 TOP 10 집계용 추가 %d개 종목 60거래일 보유현황 수집 시작...",
             len(missing_holding_metas),
         )
         with ThreadPoolExecutor(max_workers=20) as executor:
@@ -1654,7 +1780,7 @@ def collect_all_sectors() -> dict[str, Any]:
                     }
                 )
 
-            # 다중 순위 정렬: 1차 기관 누적 순매수 금액 내림차순, 2차(동률 시) 시가총액 내림차순
+            # 다중 순위 정렬: (-inst_net_buy_amount, -market_cap) 순으로 정렬해 TOP 1~10 절삭
             enriched_items.sort(
                 key=lambda x: (
                     -(x.get("streak_net_buy_eok") or 0.0),
@@ -1667,7 +1793,7 @@ def collect_all_sectors() -> dict[str, Any]:
                 for idx, it in enumerate(enriched_items[:MAX_CONSECUTIVE_TOP_N], start=1)
             ]
 
-            # 별도 집계: 섹터 내 시총 2,000억+ 전체 종목 중 기관 보유평가금액(억 원) 내림차순 상위 1~10위
+            # 별도 집계: 섹터 내 Step 2 전체 종목 중 기관 보유평가금액(억 원) 내림차순 상위 1~10위
             holding_candidates: list[dict[str, Any]] = []
             for cand in holding_sector_cands[mkt][sector]:
                 hm = holding_metrics_by_code.get(cand["code"])
@@ -1733,6 +1859,7 @@ def collect_all_sectors() -> dict[str, Any]:
             "short_label": m_cfg["short_label"],
             "summary": {
                 "total_sectors": len(SECTOR_ORDER),
+                "total_listed": raw_listed_counts.get(mkt, 0),
                 "total_scanned": len(listed_by_market[mkt]),
                 "total_tracked": len(listed_by_market[mkt]),
                 "total_passed_5d_all": m_passed_total,
@@ -1751,7 +1878,7 @@ def collect_all_sectors() -> dict[str, Any]:
         else "네이버 금융 업종·테마 + 기업개요(WiseReport) 키워드 자동 분류"
     )
 
-    return {
+    payload = {
         "updated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
         "latest_trade_date": latest_trade_date,
         "min_consecutive_days": MIN_CONSECUTIVE_DAYS,
@@ -1759,7 +1886,7 @@ def collect_all_sectors() -> dict[str, Any]:
         "max_display_rank": MAX_CONSECUTIVE_TOP_N,
         "rank_basis": "기관 순매수 금액순 (동률 시 시총순) TOP 10",
         "filter_summary": "시총 2,000억 원 이상 · 기관 5거래일 연속 순매수 · 기관 순매수 금액순 (동률 시 시총순) TOP 10",
-        "scan_mode": f"시총 2,000억 원 이상 전 상장 보통주 자동 스캔 ({prefilter_source})",
+        "scan_mode": f"Zero-Base 전 종목 스캔 → 시총 2,000억+ 보통주 ({prefilter_source})",
         "market_order": list(MARKET_ORDER),
         "data_sources": {
             "flow": "pykrx (KRX)" if use_pykrx_flow else "네이버 금융 투자자별 매매동향 API (추정금액=순매수량×종가)",
@@ -1776,6 +1903,7 @@ def collect_all_sectors() -> dict[str, Any]:
         "summary": {
             "total_markets": len(MARKET_ORDER),
             "total_sectors": len(SECTOR_ORDER),
+            "total_listed": sum(raw_listed_counts.values()),
             "total_scanned": len(all_stocks),
             "total_tracked": len(all_stocks),
             "total_passed_5d_all": len(passed_stocks),
@@ -1787,6 +1915,15 @@ def collect_all_sectors() -> dict[str, Any]:
         "sector_order": kosdaq_payload["sector_order"],
         "sectors": kosdaq_payload["sectors"],
     }
+
+    print_pipeline_verification_report(
+        payload=payload,
+        raw_listed_counts=raw_listed_counts,
+        listed_by_market=listed_by_market,
+        passed_stocks=passed_stocks,
+        prefilter_source=prefilter_source,
+    )
+    return payload
 
 
 def save_outputs(payload: dict[str, Any]) -> None:
@@ -2398,7 +2535,7 @@ def send_gmail_report(payload: dict[str, Any]) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="코스닥·코스피 전 종목 스캔 7대 섹터 시가총액 상위 1~10위 수급 추적 및 이메일 발송"
+        description="코스닥·코스피 Zero-Base 전 종목 스캔 → 시총 2,000억+ · 기관 5일 연속 순매수 → 7대 섹터 TOP 10 추적 및 이메일 발송"
     )
     parser.add_argument("--no-mail", action="store_true", help="이메일 발송 생략 (데이터 갱신만 수행)")
     args = parser.parse_args()

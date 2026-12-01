@@ -37,6 +37,7 @@ jobs:
           GMAIL_SENDER: ${{ secrets.GMAIL_SENDER || 'cottonksh@gmail.com' }}
           GMAIL_RECIPIENT: ${{ secrets.GMAIL_RECIPIENT || 'cottonksh@gmail.com' }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          OPENDART_API_KEY: ${{ secrets.OPENDART_API_KEY }}
         run: python fetch_and_mail.py
 
       - name: Commit and push updated data
