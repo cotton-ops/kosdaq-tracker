@@ -1,5 +1,5 @@
 window.KOSDAQ_TRACKER_DATA = {
-  "updated_at": "2026-12-01 23:17:22",
+  "updated_at": "2026-12-01 23:19:04",
   "latest_trade_date": "2026-11-30",
   "min_consecutive_days": 5,
   "min_market_cap_eok": 2000,
@@ -15940,7 +15940,7 @@ window.KOSDAQ_TRACKER_DATA = {
               "rank": 10
             }
           ],
-          "inst_holding_total_count": 28,
+          "inst_holding_total_count": 27,
           "inst_holding_top10": [
             {
               "market": "KOSDAQ",
@@ -15964,26 +15964,6 @@ window.KOSDAQ_TRACKER_DATA = {
             },
             {
               "market": "KOSDAQ",
-              "code": "328130",
-              "name": "루닛",
-              "current_price": 17350,
-              "change_pct": -6.52,
-              "market_cap_eok": 12918.5,
-              "inst_holding_eok": 781.6,
-              "inst_holding_ratio": 6.05,
-              "inst_holding_shares": 4504855,
-              "inst_holding_days": 60,
-              "inst_holding_basis": "최근 60거래일 기관 누적 순매수 추정(현재가 평가)",
-              "inst_avg_price_20d": 16007,
-              "inst_avg_gap_pct": 8.39,
-              "inst_buy_days_20d": 18,
-              "frgn_holding_ratio": 7.45,
-              "sector": "바이오",
-              "specialty": "항암제",
-              "rank": 2
-            },
-            {
-              "market": "KOSDAQ",
               "code": "468530",
               "name": "프로티나",
               "current_price": 71100,
@@ -16000,7 +15980,7 @@ window.KOSDAQ_TRACKER_DATA = {
               "frgn_holding_ratio": 3.14,
               "sector": "바이오",
               "specialty": "생물공학",
-              "rank": 3
+              "rank": 2
             },
             {
               "market": "KOSDAQ",
@@ -16020,7 +16000,7 @@ window.KOSDAQ_TRACKER_DATA = {
               "frgn_holding_ratio": 3.16,
               "sector": "바이오",
               "specialty": "제약 · 치매",
-              "rank": 4
+              "rank": 3
             },
             {
               "market": "KOSDAQ",
@@ -16040,7 +16020,7 @@ window.KOSDAQ_TRACKER_DATA = {
               "frgn_holding_ratio": 2.4,
               "sector": "바이오",
               "specialty": "제약 · 제약업체",
-              "rank": 5
+              "rank": 4
             },
             {
               "market": "KOSDAQ",
@@ -16060,7 +16040,7 @@ window.KOSDAQ_TRACKER_DATA = {
               "frgn_holding_ratio": 10.5,
               "sector": "바이오",
               "specialty": "비만치료제 · mRNA",
-              "rank": 6
+              "rank": 5
             },
             {
               "market": "KOSDAQ",
@@ -16080,7 +16060,7 @@ window.KOSDAQ_TRACKER_DATA = {
               "frgn_holding_ratio": 12.88,
               "sector": "바이오",
               "specialty": "면역항암제",
-              "rank": 7
+              "rank": 6
             },
             {
               "market": "KOSDAQ",
@@ -16100,7 +16080,7 @@ window.KOSDAQ_TRACKER_DATA = {
               "frgn_holding_ratio": 11.38,
               "sector": "바이오",
               "specialty": "제약 · 치매",
-              "rank": 8
+              "rank": 7
             },
             {
               "market": "KOSDAQ",
@@ -16120,7 +16100,7 @@ window.KOSDAQ_TRACKER_DATA = {
               "frgn_holding_ratio": 58.9,
               "sector": "바이오",
               "specialty": "생물공학",
-              "rank": 9
+              "rank": 8
             },
             {
               "market": "KOSDAQ",
@@ -16140,6 +16120,26 @@ window.KOSDAQ_TRACKER_DATA = {
               "frgn_holding_ratio": 10.86,
               "sector": "바이오",
               "specialty": "제약 · 제약업체",
+              "rank": 9
+            },
+            {
+              "market": "KOSDAQ",
+              "code": "340450",
+              "name": "지씨지놈",
+              "current_price": 11430,
+              "change_pct": 0.44,
+              "market_cap_eok": 2703.3,
+              "inst_holding_eok": 186.6,
+              "inst_holding_ratio": 6.9,
+              "inst_holding_shares": 1632717,
+              "inst_holding_days": 60,
+              "inst_holding_basis": "최근 60거래일 기관 누적 순매수 추정(현재가 평가)",
+              "inst_avg_price_20d": 9186,
+              "inst_avg_gap_pct": 24.43,
+              "inst_buy_days_20d": 10,
+              "frgn_holding_ratio": 5.56,
+              "sector": "바이오",
+              "specialty": "유전자 치료제/분석",
               "rank": 10
             }
           ]
@@ -39289,7 +39289,7 @@ window.KOSDAQ_TRACKER_DATA = {
           "rank": 10
         }
       ],
-      "inst_holding_total_count": 28,
+      "inst_holding_total_count": 27,
       "inst_holding_top10": [
         {
           "market": "KOSDAQ",
@@ -39313,26 +39313,6 @@ window.KOSDAQ_TRACKER_DATA = {
         },
         {
           "market": "KOSDAQ",
-          "code": "328130",
-          "name": "루닛",
-          "current_price": 17350,
-          "change_pct": -6.52,
-          "market_cap_eok": 12918.5,
-          "inst_holding_eok": 781.6,
-          "inst_holding_ratio": 6.05,
-          "inst_holding_shares": 4504855,
-          "inst_holding_days": 60,
-          "inst_holding_basis": "최근 60거래일 기관 누적 순매수 추정(현재가 평가)",
-          "inst_avg_price_20d": 16007,
-          "inst_avg_gap_pct": 8.39,
-          "inst_buy_days_20d": 18,
-          "frgn_holding_ratio": 7.45,
-          "sector": "바이오",
-          "specialty": "항암제",
-          "rank": 2
-        },
-        {
-          "market": "KOSDAQ",
           "code": "468530",
           "name": "프로티나",
           "current_price": 71100,
@@ -39349,7 +39329,7 @@ window.KOSDAQ_TRACKER_DATA = {
           "frgn_holding_ratio": 3.14,
           "sector": "바이오",
           "specialty": "생물공학",
-          "rank": 3
+          "rank": 2
         },
         {
           "market": "KOSDAQ",
@@ -39369,7 +39349,7 @@ window.KOSDAQ_TRACKER_DATA = {
           "frgn_holding_ratio": 3.16,
           "sector": "바이오",
           "specialty": "제약 · 치매",
-          "rank": 4
+          "rank": 3
         },
         {
           "market": "KOSDAQ",
@@ -39389,7 +39369,7 @@ window.KOSDAQ_TRACKER_DATA = {
           "frgn_holding_ratio": 2.4,
           "sector": "바이오",
           "specialty": "제약 · 제약업체",
-          "rank": 5
+          "rank": 4
         },
         {
           "market": "KOSDAQ",
@@ -39409,7 +39389,7 @@ window.KOSDAQ_TRACKER_DATA = {
           "frgn_holding_ratio": 10.5,
           "sector": "바이오",
           "specialty": "비만치료제 · mRNA",
-          "rank": 6
+          "rank": 5
         },
         {
           "market": "KOSDAQ",
@@ -39429,7 +39409,7 @@ window.KOSDAQ_TRACKER_DATA = {
           "frgn_holding_ratio": 12.88,
           "sector": "바이오",
           "specialty": "면역항암제",
-          "rank": 7
+          "rank": 6
         },
         {
           "market": "KOSDAQ",
@@ -39449,7 +39429,7 @@ window.KOSDAQ_TRACKER_DATA = {
           "frgn_holding_ratio": 11.38,
           "sector": "바이오",
           "specialty": "제약 · 치매",
-          "rank": 8
+          "rank": 7
         },
         {
           "market": "KOSDAQ",
@@ -39469,7 +39449,7 @@ window.KOSDAQ_TRACKER_DATA = {
           "frgn_holding_ratio": 58.9,
           "sector": "바이오",
           "specialty": "생물공학",
-          "rank": 9
+          "rank": 8
         },
         {
           "market": "KOSDAQ",
@@ -39489,6 +39469,26 @@ window.KOSDAQ_TRACKER_DATA = {
           "frgn_holding_ratio": 10.86,
           "sector": "바이오",
           "specialty": "제약 · 제약업체",
+          "rank": 9
+        },
+        {
+          "market": "KOSDAQ",
+          "code": "340450",
+          "name": "지씨지놈",
+          "current_price": 11430,
+          "change_pct": 0.44,
+          "market_cap_eok": 2703.3,
+          "inst_holding_eok": 186.6,
+          "inst_holding_ratio": 6.9,
+          "inst_holding_shares": 1632717,
+          "inst_holding_days": 60,
+          "inst_holding_basis": "최근 60거래일 기관 누적 순매수 추정(현재가 평가)",
+          "inst_avg_price_20d": 9186,
+          "inst_avg_gap_pct": 24.43,
+          "inst_buy_days_20d": 10,
+          "frgn_holding_ratio": 5.56,
+          "sector": "바이오",
+          "specialty": "유전자 치료제/분석",
           "rank": 10
         }
       ]
