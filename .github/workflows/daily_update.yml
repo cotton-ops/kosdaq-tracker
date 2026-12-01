@@ -2,10 +2,9 @@ name: Daily KOSDAQ Tracker Update
 
 on:
   schedule:
-    # 매주 월~금 한국시간(KST) 오전 11시 28분 = UTC 02:28
-    - cron: '28 2 * * 1-5'
-    # 매주 월~금 한국시간(KST) 오후 3시 28분 = UTC 06:28
-    - cron: '28 6 * * 1-5'
+    # 월~금 한국 증시 마감 확정 데이터를 다음 날 새벽 4시 17분(화~토 04:17 KST = 월~금 19:17 UTC) 하루 1회 수집
+    # (GitHub Actions 정각 큐 지연을 피하기 위해 :17 설정)
+    - cron: '17 19 * * 1-5'
   workflow_dispatch:
 
 permissions:
