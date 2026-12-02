@@ -305,7 +305,8 @@ MIN_MARKET_CAP_KRW = 200_000_000_000  # 시가총액 2,000억 원 이상 1차 �
 MIN_MARKET_CAP_EOK = 2000.0
 TREND_DAYS = 7
 AVG_PRICE_DAYS = 20
-INST_HOLDING_DAYS = 60
+INST_HOLDING_DAYS = 250
+NAVER_TREND_MAX_PAGE_SIZE = 60  # 네이버 금융 모바일 trend/price API 1회 최대 pageSize 제한
 KST = datetime.timezone(datetime.timedelta(hours=9))
 DEFAULT_DASHBOARD_URL = "https://cotton-ops.github.io/kosdaq-tracker/"
 DEFAULT_GMAIL_ADDRESS = "cottonksh@gmail.com"
@@ -1013,11 +1014,12 @@ def fetch_pykrx_market_cap_and_foreign(code: str, end_ymd: str) -> dict[str, Any
 
 
 def fetch_pykrx_investor_daily(code: str, end_ymd: str) -> list[dict[str, Any]]:
-    """pykrx로 최근 60거래일 종가·등락률 및 기관·외국인 순매수 금액/수량 조회 (최신일 우선 정렬)."""
+    """pykrx로 최근 250거래일(약 1년) 종가·등락률 및 기관·외국인 순매수 금액/수량 조회 (최신일 우선 정렬)."""
     from pykrx import stock
 
     end_dt = datetime.datetime.strptime(end_ymd, "%Y%m%d").date()
-    start_ymd = (end_dt - datetime.timedelta(days=110)).strftime("%Y%m%d")
+    lookback_cal_days = max(110, int(INST_HOLDING_DAYS * 1.65) + 20)
+    start_ymd = (end_dt - datetime.timedelta(days=lookback_cal_days)).strftime("%Y%m%d")
 
     df_val = stock.get_market_trading_value_by_date(start_ymd, end_ymd, code)
     df_vol = stock.get_market_trading_volume_by_date(start_ymd, end_ymd, code)
@@ -1073,17 +1075,55 @@ def fetch_pykrx_investor_daily(code: str, end_ymd: str) -> list[dict[str, Any]]:
     return records
 
 
-def fetch_naver_investor_daily(session: requests.Session, code: str, bizdate: str) -> list[dict[str, Any]]:
-    """네이버 금융 모바일 JSON API(trend + price)로 최근 60거래일 종가·등락률 및 기관·외국인 순매수 조회."""
-    trend_url = f"https://m.stock.naver.com/api/stock/{code}/trend?pageSize={INST_HOLDING_DAYS}&bizdate={bizdate}"
-    price_url = f"https://m.stock.naver.com/api/stock/{code}/price?pageSize={INST_HOLDING_DAYS}&page=1"
+def fetch_naver_trend_raw(
+    session: requests.Session,
+    code: str,
+    bizdate: str,
+    target_days: int = INST_HOLDING_DAYS,
+) -> list[dict[str, Any]]:
+    """네이버 금융 모바일 trend API를 60거래일 단위로 커서 페이지네이션해 최대 target_days 거래일 조회."""
+    collected: list[dict[str, Any]] = []
+    seen_dates: set[str] = set()
+    cursor_bizdate = bizdate
 
-    r_trend = session.get(trend_url, headers=HEADERS, timeout=10)
-    if r_trend.status_code != 200 or not r_trend.text.strip():
+    while len(collected) < target_days:
+        need = min(NAVER_TREND_MAX_PAGE_SIZE, target_days - len(collected))
+        trend_url = (
+            f"https://m.stock.naver.com/api/stock/{code}/trend"
+            f"?pageSize={need}&bizdate={cursor_bizdate}"
+        )
+        r_trend = session.get(trend_url, headers=HEADERS, timeout=10)
+        if r_trend.status_code != 200 or not r_trend.text.strip():
+            break
+        chunk = r_trend.json()
+        if not isinstance(chunk, list) or not chunk:
+            break
+
+        added = 0
+        for item in chunk:
+            bd = str(item.get("bizdate", "")).strip()
+            if len(bd) != 8 or bd in seen_dates:
+                continue
+            seen_dates.add(bd)
+            collected.append(item)
+            added += 1
+
+        next_cursor = str(chunk[-1].get("bizdate", "")).strip()
+        if not next_cursor or next_cursor == cursor_bizdate or added == 0 or len(chunk) < need:
+            break
+        cursor_bizdate = next_cursor
+
+    return collected
+
+
+def fetch_naver_investor_daily(session: requests.Session, code: str, bizdate: str) -> list[dict[str, Any]]:
+    """네이버 금융 모바일 JSON API(trend + price)로 최근 250거래일(약 1년) 종가·등락률 및 기관·외국인 순매수 조회."""
+    trend_list = fetch_naver_trend_raw(session, code, bizdate, target_days=INST_HOLDING_DAYS)
+    if not trend_list:
         return []
-    trend_list = r_trend.json()
-    if not isinstance(trend_list, list) or not trend_list:
-        return []
+
+    price_page_size = min(INST_HOLDING_DAYS, NAVER_TREND_MAX_PAGE_SIZE)
+    price_url = f"https://m.stock.naver.com/api/stock/{code}/price?pageSize={price_page_size}&page=1"
 
     price_map: dict[str, int] = {}
     change_map: dict[str, float] = {}
@@ -1157,7 +1197,7 @@ def analyze_stock_detail(
     pykrx_end_ymd: str | None,
     today_ymd: str,
 ) -> dict[str, Any] | None:
-    """선별된 종목(코드 기준)의 60거래일 수급, 시총, 보유현황, 20일 평단가, 목표주가, 7일 추세를 정밀 수집합니다."""
+    """선별된 종목(코드 기준)의 250거래일(약 1년) 수급, 시총, 보유현황, 20일 평단가, 목표주가, 7일 추세를 정밀 수집합니다."""
     market = stock_meta["market"]
     code = stock_meta["code"]
     yf_suffix = MARKETS[market]["yf_suffix"]
@@ -1221,7 +1261,7 @@ def analyze_stock_detail(
         if target_price and current_price > 0:
             upside_pct = round(((target_price - current_price) / current_price) * 100.0, 2)
 
-        # 2. 최근 60거래일 기관·외국인 수급 내역 (pykrx 우선, 불가 시 네이버 금융 API)
+        # 2. 최근 250거래일(약 1년) 기관·외국인 수급 내역 (pykrx 우선, 불가 시 네이버 금융 API)
         flow_records: list[dict[str, Any]] = []
         flow_source = "naver"
         if use_pykrx_flow and pykrx_end_ymd:
@@ -1284,17 +1324,17 @@ def analyze_stock_detail(
             frgn_holding_eok = round(market_cap_eok * (frgn_holding_ratio / 100.0), 1)
             frgn_holding_source = frgn_holding_source or "naver"
 
-        # 4. 기관 보유현황 (최근 60거래일 기관 누적 순매수 잔고 추정치 · 현재가 평가)
-        recent_60 = flow_records[:INST_HOLDING_DAYS]
-        inst_holding_days = len(recent_60)
-        inst_60d_net_vol = sum(int(r["inst_vol"]) for r in recent_60)
+        # 4. 기관 보유현황 (최근 250거래일 기관 누적 순매수 잔고 추정치 · 현재가 평가)
+        recent_holding = flow_records[:INST_HOLDING_DAYS]
+        inst_holding_days = len(recent_holding)
+        inst_holding_net_vol = sum(int(r["inst_vol"]) for r in recent_holding)
         inst_holding_eok: float | None = (
-            round((inst_60d_net_vol * current_price) / 1e8, 1) if current_price > 0 else None
+            round((inst_holding_net_vol * current_price) / 1e8, 1) if current_price > 0 else None
         )
         inst_holding_ratio: float | None = None
         if inst_holding_eok is not None and market_cap_eok and market_cap_eok > 0:
             inst_holding_ratio = round((inst_holding_eok / market_cap_eok) * 100.0, 2)
-        inst_holding_basis = f"최근 {inst_holding_days}거래일 기관 누적 순매수 추정(현재가 평가)"
+        inst_holding_basis = f"최근 {inst_holding_days}거래일 누적 기준 기관 순매수 추정(현재가 평가)"
 
         # 5. 기관·외국인 추정 평단가 (최근 20거래일 순매수 거래일 가중평균) 및 현재가 대비 괴리율(%)
         inst_avg_price_20d, inst_avg_gap_pct, inst_buy_days_20d = calc_20d_avg_price(
@@ -1408,7 +1448,7 @@ def analyze_stock_detail(
             "listed_shares": listed_shares,
             "inst_holding_eok": inst_holding_eok,
             "inst_holding_ratio": inst_holding_ratio,
-            "inst_holding_shares": inst_60d_net_vol,
+            "inst_holding_shares": inst_holding_net_vol,
             "inst_holding_days": inst_holding_days,
             "inst_holding_basis": inst_holding_basis,
             "inst_avg_price_20d": inst_avg_price_20d,
@@ -1465,7 +1505,7 @@ def analyze_stock_inst_holding_fast(
     pykrx_end_ymd: str | None,
     today_ymd: str,
 ) -> dict[str, Any] | None:
-    """기관 보유금액 TOP 10 집계용 경량 60거래일 수급·평단가·외국인 지분율 조회 (1회 API 호출)."""
+    """기관 보유금액 TOP 10 집계용 경량 250거래일(약 1년) 수급·평단가·외국인 지분율 조회."""
     market = stock_meta["market"]
     code = stock_meta["code"]
     name = stock_meta.get("name") or code
@@ -1485,12 +1525,10 @@ def analyze_stock_inst_holding_fast(
                 flow_records = []
 
         if not flow_records:
-            url = f"https://m.stock.naver.com/api/stock/{code}/trend?pageSize={INST_HOLDING_DAYS}&bizdate={today_ymd}"
-            resp = session.get(url, headers=HEADERS, timeout=10)
-            if resp.status_code != 200 or not resp.text.strip():
-                return None
-            trend_list = resp.json()
-            if not isinstance(trend_list, list) or not trend_list:
+            trend_list = fetch_naver_trend_raw(
+                session, code, today_ymd, target_days=INST_HOLDING_DAYS
+            )
+            if not trend_list:
                 return None
             for item in trend_list:
                 ymd_compact = str(item.get("bizdate", "")).strip()
@@ -1514,10 +1552,10 @@ def analyze_stock_inst_holding_fast(
         if not flow_records:
             return None
 
-        recent_60 = flow_records[:INST_HOLDING_DAYS]
-        inst_holding_days = len(recent_60)
-        inst_60d_net_vol = sum(int(r["inst_vol"]) for r in recent_60)
-        inst_holding_eok = round((inst_60d_net_vol * current_price) / 1e8, 1)
+        recent_holding = flow_records[:INST_HOLDING_DAYS]
+        inst_holding_days = len(recent_holding)
+        inst_holding_net_vol = sum(int(r["inst_vol"]) for r in recent_holding)
+        inst_holding_eok = round((inst_holding_net_vol * current_price) / 1e8, 1)
         inst_holding_ratio = (
             round((inst_holding_eok / market_cap_eok) * 100.0, 2)
             if market_cap_eok > 0
@@ -1536,9 +1574,9 @@ def analyze_stock_inst_holding_fast(
             "market_cap_eok": market_cap_eok,
             "inst_holding_eok": inst_holding_eok,
             "inst_holding_ratio": inst_holding_ratio,
-            "inst_holding_shares": inst_60d_net_vol,
+            "inst_holding_shares": inst_holding_net_vol,
             "inst_holding_days": inst_holding_days,
-            "inst_holding_basis": f"최근 {inst_holding_days}거래일 기관 누적 순매수 추정(현재가 평가)",
+            "inst_holding_basis": f"최근 {inst_holding_days}거래일 누적 기준 기관 순매수 추정(현재가 평가)",
             "inst_avg_price_20d": inst_avg_price_20d,
             "inst_avg_gap_pct": inst_avg_gap_pct,
             "inst_buy_days_20d": inst_buy_days_20d,
@@ -1594,7 +1632,7 @@ def print_pipeline_verification_report(
             lines.append("        " + " / ".join(item_summaries))
 
     lines.append("\n" + "-" * 92)
-    lines.append("[추가: 7개 섹터별 기관 보유금액 상위 TOP 1~10 (Step 2 전 종목 기반, 60거래일 추정)]")
+    lines.append(f"[추가: 7개 섹터별 기관 보유금액 상위 TOP 1~10 (Step 2 전 종목 기반, {INST_HOLDING_DAYS}거래일 추정)]")
     for mkt in MARKET_ORDER:
         m_data = payload["markets"][mkt]
         lines.append(f"\n  ▶ {m_data['label']}")
@@ -1706,7 +1744,7 @@ def collect_all_sectors() -> dict[str, Any]:
         stage_label="Step 5-보유차트",
     )
 
-    # 이미 정밀 수집된 종목은 재사용하고, 나머지 섹터 소속 종목만 경량 60일 보유현황 병렬 수집
+    # 이미 정밀 수집된 종목은 재사용하고, 나머지 섹터 소속 종목만 경량 250거래일 보유현황 병렬 수집
     holding_metrics_by_code: dict[str, dict[str, Any]] = {}
     for code, det in detail_by_code.items():
         holding_metrics_by_code[code] = {
@@ -1737,8 +1775,9 @@ def collect_all_sectors() -> dict[str, Any]:
 
     if missing_holding_metas:
         logger.info(
-            "[Step 5] 섹터별 기관 보유금액 TOP 10 집계용 추가 %d개 종목 60거래일 보유현황 수집 시작...",
+            "[Step 5] 섹터별 기관 보유금액 TOP 10 집계용 추가 %d개 종목 %d거래일 보유현황 수집 시작...",
             len(missing_holding_metas),
+            INST_HOLDING_DAYS,
         )
         with ThreadPoolExecutor(max_workers=20) as executor:
             fmap = {
@@ -1884,6 +1923,7 @@ def collect_all_sectors() -> dict[str, Any]:
         "min_consecutive_days": MIN_CONSECUTIVE_DAYS,
         "min_market_cap_eok": int(MIN_MARKET_CAP_EOK),
         "max_display_rank": MAX_CONSECUTIVE_TOP_N,
+        "inst_holding_days": INST_HOLDING_DAYS,
         "rank_basis": "기관 순매수 금액순 (동률 시 시총순) TOP 10",
         "filter_summary": "시총 2,000억 원 이상 · 기관 5거래일 연속 순매수 · 기관 순매수 금액순 (동률 시 시총순) TOP 10",
         "scan_mode": f"Zero-Base 전 종목 스캔 → 시총 2,000억+ 보통주 ({prefilter_source})",
@@ -1897,7 +1937,7 @@ def collect_all_sectors() -> dict[str, Any]:
                 else "네이버 금융 (시총·외국인 지분율, pykrx 폴백)"
             ),
             "classification": classification_src,
-            "inst_holding": f"최근 {INST_HOLDING_DAYS}거래일 기관 누적 순매수 잔고 추정치(현재가 평가 · KRX 기관 총보유잔고 비공개 보완)",
+            "inst_holding": f"최근 {INST_HOLDING_DAYS}거래일 누적 기준 기관 순매수 잔고 추정치(현재가 평가 · KRX 기관 총보유잔고 비공개 보완)",
             "avg_price": f"최근 {AVG_PRICE_DAYS}거래일 순매수 거래일 가중평균 단가(순매수대금합÷순매수량합)",
         },
         "summary": {
@@ -2255,7 +2295,7 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
                           <th style="padding:9px 8px;text-align:right;white-space:nowrap;">목표주가(괴리율)</th>
                           <th style="padding:9px 7px;text-align:center;white-space:nowrap;">기관 연속</th>
                           <th style="padding:9px 8px;text-align:right;white-space:nowrap;color:#fde047;">기관 누적(연속기간) ▼</th>
-                          <th style="padding:9px 8px;text-align:right;white-space:nowrap;">기관 보유<br><span style="font-weight:400;font-size:10px;color:#cbd5e1;">60일추정·20일평단</span></th>
+                          <th style="padding:9px 8px;text-align:right;white-space:nowrap;">기관 보유<br><span style="font-weight:400;font-size:10px;color:#cbd5e1;">{INST_HOLDING_DAYS}일추정·20일평단</span></th>
                           <th style="padding:9px 7px;text-align:center;white-space:nowrap;">외국인 연속</th>
                           <th style="padding:9px 8px;text-align:right;white-space:nowrap;">외국인 누적(연속기간)</th>
                           <th style="padding:9px 8px;text-align:right;white-space:nowrap;">외국인 보유<br><span style="font-weight:400;font-size:10px;color:#cbd5e1;">금액·비율·20일평단</span></th>
@@ -2381,7 +2421,7 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
                         <tr style="background:#334155;color:#f8fafc;">
                           <th style="padding:7px 6px;text-align:center;width:48px;">순위</th>
                           <th style="padding:7px 8px;text-align:left;">종목명(코드)</th>
-                          <th style="padding:7px 8px;text-align:left;">기관 보유금액 분포 (최근 60거래일 추정)</th>
+                          <th style="padding:7px 8px;text-align:left;">기관 보유금액 분포 (최근 {INST_HOLDING_DAYS}거래일 누적 기준)</th>
                           <th style="padding:7px 8px;text-align:right;">보유금액 / 시총비율</th>
                           <th style="padding:7px 8px;text-align:right;">시총</th>
                           <th style="padding:7px 8px;text-align:right;">20일 평단가(수익률)</th>
@@ -2416,7 +2456,7 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
             <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#c7d2fe;">SECTION 3 · INSTITUTIONAL HOLDING AMOUNT TOP 10 CHART</div>
             <div style="font-size:19px;font-weight:800;margin-top:2px;">코스닥 · 코스피 7대 섹터별 기관 보유금액 상위 1~10위</div>
             <div style="font-size:12px;color:#e0e7ff;margin-top:4px;">
-              시총 2,000억 원 이상 섹터 전체 종목 대상 (5일 연속 여부 무관) · 기준 거래일 최근 60거래일 기관 누적 순매수 추정 평가금액 기준
+              시총 2,000억 원 이상 섹터 전체 종목 대상 (5일 연속 여부 무관) · 기준 거래일 최근 {INST_HOLDING_DAYS}거래일 누적 기준 기관 순매수 추정 평가금액
             </div>
           </div>
           <div style="padding:18px 18px 6px;background:#ffffff;">
@@ -2465,7 +2505,7 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
       <div style="margin-top:20px;padding-top:14px;border-top:1px solid #e2e8f0;font-size:11.5px;color:#64748b;line-height:1.65;">
         • <strong>필터 및 순위 기준</strong>: 코스닥·코스피 상장 보통주 중 <strong>시가총액 2,000억 원 이상</strong> 종목을 1차 사전 필터링(스팩·리츠·우선주 제외)한 뒤, <strong>기관 5거래일 이상 연속 순매수</strong> 종목을 7대 섹터로 자동 분류해 <strong>기관 누적 순매수 금액순(동률 시 시가총액순) 상위 1~10위</strong>를 출력합니다.<br>
         • 수급 표기 기준: <span style="color:#dc2626;font-weight:600;">빨간색 = 순매수</span> / <span style="color:#2563eb;font-weight:600;">파란색 = 순매도</span> · 🔥 쌍끌이 = 동일 기간 기관과 외국인이 모두 순매수<br>
-        • 기관 보유(60일추정): KRX는 기관 총보유잔고를 비공개하므로 <strong>최근 {INST_HOLDING_DAYS}거래일 기관 누적 순매수 수량 × 현재가</strong> 추정 잔고(시총 대비 %)를 표기합니다. 음수(-)는 60거래일 누적 순매도 우위를 의미합니다.<br>
+        • 기관 보유({INST_HOLDING_DAYS}일추정): KRX는 기관 총보유잔고를 비공개하므로 <strong>최근 {INST_HOLDING_DAYS}거래일 누적 기준 기관 순매수 수량 × 현재가</strong> 추정 잔고(시총 대비 %)를 표기합니다. 음수(-)는 {INST_HOLDING_DAYS}거래일 누적 순매도 우위를 의미합니다.<br>
         • 외국인 보유: 최신 거래일 외국인 보유수량 × 현재가 평가금액(억 원) 및 외국인 지분율(%) 기준입니다.<br>
         • 20일 추정 평단가: 최근 {AVG_PRICE_DAYS}거래일 중 순매수 거래일의 <strong>순매수 거래대금 총합 ÷ 순매수 거래량 총합</strong>이며, 괄호(%)는 평단가 대비 수익률((현재가−평단가)÷평단가×100, 수익 시 빨간색 / 손실 시 파란색)입니다.<br>
         • 최근 7일 추세: 7거래일 주가 변동률(%) 및 과거→최신 7거래일 기관 수급 블록(<span style="color:#dc2626;">■</span> 순매수 / <span style="color:#2563eb;">■</span> 순매도)<br>

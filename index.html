@@ -1239,9 +1239,9 @@
               <th class="th-right sortable" data-sort="upside_pct">목표주가<span class="sort-icon">↕</span><span class="th-sub">괴리율%</span></th>
               <th class="th-center sortable" data-sort="consecutive_days">기관 연속<span class="sort-icon">↕</span></th>
               <th class="th-right sortable sort-active" data-sort="inst_amt"><span id="colInstCum">기관 누적 (연속기간)</span><span class="sort-icon">▼</span></th>
-              <th class="th-right sortable" data-sort="inst_holding_eok" title="KRX는 기관 전체 보유잔고를 비공개하므로 최근 60거래일 기관 누적 순매수 추정 잔고(현재가 평가) 및 시총 대비 비율을 표시합니다. 하단은 최근 20거래일 순매수 추정 평단가 및 평단가 대비 수익률((현재가−평단가)÷평단가×100)입니다.">
+              <th class="th-right sortable" data-sort="inst_holding_eok" title="KRX는 기관 전체 보유잔고를 비공개하므로 최근 250거래일 누적 기준 기관 순매수 추정 잔고(현재가 평가) 및 시총 대비 비율을 표시합니다. 하단은 최근 20거래일 순매수 추정 평단가 및 평단가 대비 수익률((현재가−평단가)÷평단가×100)입니다.">
                 기관 보유<span class="info-tip">i</span><span class="sort-icon">↕</span>
-                <span class="th-sub">60일추정·20일평단</span>
+                <span class="th-sub">250일추정·20일평단</span>
               </th>
               <th class="th-center sortable" data-sort="frgn_consecutive_days">외국인 연속<span class="sort-icon">↕</span></th>
               <th class="th-right sortable" data-sort="frgn_amt"><span id="colFrgnCum">외국인 누적 (연속기간)</span><span class="sort-icon">↕</span></th>
@@ -1262,7 +1262,7 @@
     <section class="panel chart-panel" id="holdingChartPanel">
       <div class="panel-head">
         <div class="panel-title" id="holdingChartTitle">🏛️ 기관 보유금액 상위 1~10위 차트</div>
-        <div class="panel-caption" id="holdingChartCaption">시총 2,000억+ 섹터 전체 대상 · 최근 60거래일 기관 누적 순매수 추정 평가금액 기준 · 막대 호버 시 상세 정보</div>
+        <div class="panel-caption" id="holdingChartCaption">시총 2,000억+ 섹터 전체 대상 · 최근 250거래일 누적 기준 기관 순매수 추정 평가금액 · 막대 호버 시 상세 정보</div>
       </div>
       <div class="hbar-container" id="holdingChartBody">
         <div class="empty-state">기관 보유금액 차트를 불러오는 중입니다...</div>
@@ -1278,7 +1278,7 @@
       <div>
         <span class="up" style="font-weight:700;">■ 순매수</span> / <span class="down" style="font-weight:700;">■ 순매도</span>
         &nbsp;|&nbsp; 기준 = 시총 2,000억 원 이상 · 기관 5거래일 연속 순매수 · 기관 순매수 금액순 (동률 시 시총순) TOP 10
-        &nbsp;|&nbsp; 기관 보유 = 최근 60거래일 누적 순매수 추정 잔고(현재가 평가)
+        &nbsp;|&nbsp; 기관 보유 = 최근 250거래일 누적 기준 추정 잔고(현재가 평가)
         &nbsp;|&nbsp; 평일 15:28 KST 자동 갱신
         &nbsp;|&nbsp; 고정 대시보드:
         <a href="https://cotton-ops.github.io/kosdaq-tracker/" style="color:#60a5fa;text-decoration:none;font-weight:600;">https://cotton-ops.github.io/kosdaq-tracker/</a>
@@ -1333,7 +1333,7 @@
       upside_pct: "목표주가 괴리율(%)",
       consecutive_days: "기관 연속 매수일수",
       inst_amt: "기관 누적 순매수 금액",
-      inst_holding_eok: "기관 60일 추정 보유금액",
+      inst_holding_eok: "기관 250일 추정 보유금액",
       frgn_consecutive_days: "외국인 연속 매수일수",
       frgn_amt: "외국인 누적 순매수 금액",
       frgn_holding_eok: "외국인 보유평가금액",
@@ -1687,13 +1687,13 @@
             <div class="holding-card">
               <div class="holding-card-title">
                 <span>🏛️ 기관 보유현황</span>
-                <span class="holding-card-basis">${row.inst_holding_basis || "최근 60거래일 누적 순매수 추정"}</span>
+                <span class="holding-card-basis">${row.inst_holding_basis || "최근 250거래일 누적 기준 기관 순매수 추정"}</span>
               </div>
               <div class="holding-card-main ${row.inst_holding_eok !== null && row.inst_holding_eok !== undefined ? flowColorClass(row.inst_holding_eok) : ""}">
                 ${instHoldAmt} <span style="font-size:12px;color:var(--muted);font-weight:600;">(시총 대비 ${instHoldRatio})</span>
               </div>
               <div class="holding-card-sub">
-                60일 누적 순매수: ${row.inst_holding_shares !== null && row.inst_holding_shares !== undefined ? fmtVol(row.inst_holding_shares) : "-"}<br>
+                ${row.inst_holding_days || 250}일 누적 순매수: ${row.inst_holding_shares !== null && row.inst_holding_shares !== undefined ? fmtVol(row.inst_holding_shares) : "-"}<br>
                 20일 추정 평단가: <strong class="${row.inst_avg_gap_pct !== null && row.inst_avg_gap_pct !== undefined ? flowColorClass(row.inst_avg_gap_pct) : ""}">${instAvgTxt}</strong>
                 ${row.inst_buy_days_20d ? `(${row.inst_buy_days_20d}일 순매수)` : ""}
               </div>
@@ -1846,7 +1846,7 @@
               <span class="tt-val">${mcap !== null ? Math.round(mcap).toLocaleString("ko-KR") + "억 원" : "-"}</span>
             </div>
             <div class="tt-row">
-              <span class="tt-label">기관 보유(60일 추정)</span>
+              <span class="tt-label">기관 보유(250일 추정)</span>
               <span class="tt-val up">${hold !== null ? hold.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "억 원" : "-"} ${ratio !== null ? "(" + ratio.toFixed(2) + "%)" : ""}</span>
             </div>
             <div class="tt-row">
@@ -2087,7 +2087,7 @@
           : "";
         const isExpanded = expandedCodes.has(row.code);
 
-        const instHoldTip = `${row.inst_holding_basis || "최근 60거래일 기관 누적 순매수 추정(현재가 평가)"} | 20일 중 ${row.inst_buy_days_20d ?? 0}일 순매수 평단`;
+        const instHoldTip = `${row.inst_holding_basis || "최근 250거래일 누적 기준 기관 순매수 추정(현재가 평가)"} | 20일 중 ${row.inst_buy_days_20d ?? 0}일 순매수 평단`;
         const frgnHoldTip = `외국인 보유주식수 ${row.frgn_holding_shares ? fmtNum(row.frgn_holding_shares) + "주" : "-"} × 현재가 평가 | 20일 중 ${row.frgn_buy_days_20d ?? 0}일 순매수 평단`;
 
         return `
@@ -2159,10 +2159,10 @@
       const tradeDate = appData?.latest_trade_date || "-";
 
       titleEl.textContent = `🏛️ [${marketName} · ${activeSector}] 기관 보유금액 상위 1~${list.length}위 차트 (${tradeDate} 기준)`;
-      captionEl.textContent = `시총 2,000억+ 섹터 전체 대상 (양수 ${totalPositive}종목 중 TOP ${list.length}) · 최근 60거래일 기관 누적 순매수 추정 평가금액 기준 · 호버 시 상세 툴팁`;
+      captionEl.textContent = `시총 2,000억+ 섹터 전체 대상 (양수 ${totalPositive}종목 중 TOP ${list.length}) · 최근 250거래일 누적 기준 기관 순매수 추정 평가금액 · 호버 시 상세 툴팁`;
 
       if (!list.length) {
-        bodyEl.innerHTML = `<div class="empty-state">기준 거래일 현재 해당 섹터(시총 2,000억+)에서 기관 보유평가금액(60거래일 누적 순매수 추정) 양수 종목이 없습니다.</div>`;
+        bodyEl.innerHTML = `<div class="empty-state">기준 거래일 현재 해당 섹터(시총 2,000억+)에서 기관 보유평가금액(최근 250거래일 누적 기준) 양수 종목이 없습니다.</div>`;
         return;
       }
 
