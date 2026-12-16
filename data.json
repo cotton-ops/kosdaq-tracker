@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-16 22:56:41",
+  "updated_at": "2026-12-16 23:03:46",
   "latest_trade_date": "2026-12-15",
   "min_consecutive_days": 5,
   "min_market_cap_eok": 2000,
@@ -31,7 +31,7 @@
     "total_consecutive_5d": 32,
     "total_double_buy": 6,
     "frgn_total_passed_5d_all": 44,
-    "frgn_total_consecutive_5d": 24,
+    "frgn_total_consecutive_5d": 22,
     "frgn_total_double_buy": 6
   },
   "markets": {
@@ -49,7 +49,7 @@
         "total_consecutive_5d": 11,
         "total_double_buy": 2,
         "frgn_total_passed_5d_all": 24,
-        "frgn_total_consecutive_5d": 16,
+        "frgn_total_consecutive_5d": 15,
         "frgn_total_double_buy": 2
       },
       "sector_order": [
@@ -736,7 +736,7 @@
               "rank": 2
             }
           ],
-          "inst_holding_total_count": 61,
+          "inst_holding_total_count": 60,
           "inst_holding_top10": [
             {
               "market": "KOSDAQ",
@@ -999,8 +999,8 @@
               "rank": 10
             }
           ],
-          "frgn_consecutive_count": 9,
-          "frgn_consecutive_total_count": 9,
+          "frgn_consecutive_count": 8,
+          "frgn_consecutive_total_count": 8,
           "frgn_double_buy_count": 1,
           "frgn_consecutive_stocks": [
             {
@@ -2167,172 +2167,6 @@
             },
             {
               "market": "KOSDAQ",
-              "code": "171090",
-              "name": "선익시스템",
-              "current_price": 75300,
-              "change_pct": -0.92,
-              "market_cap_eok": 7626.1,
-              "market_cap_source": "naver",
-              "listed_shares": 10127623,
-              "inst_holding_eok": 751.1,
-              "inst_holding_ratio": 9.85,
-              "inst_holding_shares": 997462,
-              "inst_holding_days": 250,
-              "inst_holding_basis": "최근 250거래일 누적 기준 기관 순매수 추정(현재가 평가)",
-              "inst_avg_price_20d": 75652,
-              "inst_avg_gap_pct": -0.47,
-              "inst_buy_days_20d": 8,
-              "frgn_holding_shares": 211667,
-              "frgn_holding_eok": 159.4,
-              "frgn_holding_ratio": 2.09,
-              "frgn_holding_source": "naver",
-              "frgn_avg_price_20d": 74545,
-              "frgn_avg_gap_pct": 1.01,
-              "frgn_buy_days_20d": 15,
-              "price_change_7d_pct": 6.15,
-              "target_price": 117333,
-              "upside_pct": 55.82,
-              "target_source": "naver",
-              "consecutive_days": 1,
-              "inst_consecutive_days": 1,
-              "streak_net_buy_eok": 4.58,
-              "streak_net_buy_vol": 6035,
-              "recent_5d_net_buy_eok": -41.06,
-              "recent_5d_net_buy_vol": -56957,
-              "frgn_consecutive_days": 5,
-              "frgn_buy_consecutive_days": 5,
-              "frgn_streak_net_buy_eok": 2.08,
-              "frgn_streak_net_buy_vol": 2746,
-              "frgn_own_streak_net_buy_eok": 25.21,
-              "frgn_own_streak_net_buy_vol": 34479,
-              "inst_during_frgn_streak_net_buy_eok": -41.06,
-              "inst_during_frgn_streak_net_buy_vol": -56957,
-              "frgn_recent_5d_net_buy_eok": 25.21,
-              "frgn_recent_5d_net_buy_vol": 34479,
-              "is_double_buy": false,
-              "is_double_buy_streak": false,
-              "is_frgn_double_buy_streak": false,
-              "is_double_buy_5d": false,
-              "supply_status_streak": "기관 단독",
-              "frgn_supply_status_streak": "외국인 단독",
-              "supply_status_5d": "혼조/매도",
-              "latest_trade_date": "2026-12-15",
-              "flow_source": "naver",
-              "daily_trend": [
-                {
-                  "date": "12/07",
-                  "full_date": "2026-12-07",
-                  "close_price": 71500,
-                  "change_pct": -2.05,
-                  "inst_net_buy_eok": 4.85,
-                  "frgn_net_buy_eok": -5.74,
-                  "inst_vol": 6789,
-                  "frgn_vol": -8022
-                },
-                {
-                  "date": "12/08",
-                  "full_date": "2026-12-08",
-                  "close_price": 73600,
-                  "change_pct": 3.81,
-                  "inst_net_buy_eok": 2.08,
-                  "frgn_net_buy_eok": -4.75,
-                  "inst_vol": 2821,
-                  "frgn_vol": -6458
-                },
-                {
-                  "date": "12/09",
-                  "full_date": "2026-12-09",
-                  "close_price": 74800,
-                  "change_pct": 1.36,
-                  "inst_net_buy_eok": -8.66,
-                  "frgn_net_buy_eok": 5.29,
-                  "inst_vol": -11575,
-                  "frgn_vol": 7075
-                },
-                {
-                  "date": "12/10",
-                  "full_date": "2026-12-10",
-                  "close_price": 72000,
-                  "change_pct": -2.7,
-                  "inst_net_buy_eok": -28.42,
-                  "frgn_net_buy_eok": 9.04,
-                  "inst_vol": -39466,
-                  "frgn_vol": 12549
-                },
-                {
-                  "date": "12/11",
-                  "full_date": "2026-12-11",
-                  "close_price": 71000,
-                  "change_pct": -1.53,
-                  "inst_net_buy_eok": -5.76,
-                  "frgn_net_buy_eok": 1.72,
-                  "inst_vol": -8116,
-                  "frgn_vol": 2421
-                },
-                {
-                  "date": "12/14",
-                  "full_date": "2026-12-14",
-                  "close_price": 73100,
-                  "change_pct": 4.28,
-                  "inst_net_buy_eok": -2.8,
-                  "frgn_net_buy_eok": 7.08,
-                  "inst_vol": -3835,
-                  "frgn_vol": 9688
-                },
-                {
-                  "date": "12/15",
-                  "full_date": "2026-12-15",
-                  "close_price": 75900,
-                  "change_pct": 3.97,
-                  "inst_net_buy_eok": 4.58,
-                  "frgn_net_buy_eok": 2.08,
-                  "inst_vol": 6035,
-                  "frgn_vol": 2746
-                }
-              ],
-              "recent_5d_daily": [
-                {
-                  "date": "2026-12-15",
-                  "vol": 6035,
-                  "val_eok": 4.58,
-                  "frgn_vol": 2746,
-                  "frgn_val_eok": 2.08
-                },
-                {
-                  "date": "2026-12-14",
-                  "vol": -3835,
-                  "val_eok": -2.8,
-                  "frgn_vol": 9688,
-                  "frgn_val_eok": 7.08
-                },
-                {
-                  "date": "2026-12-11",
-                  "vol": -8116,
-                  "val_eok": -5.76,
-                  "frgn_vol": 2421,
-                  "frgn_val_eok": 1.72
-                },
-                {
-                  "date": "2026-12-10",
-                  "vol": -39466,
-                  "val_eok": -28.42,
-                  "frgn_vol": 12549,
-                  "frgn_val_eok": 9.04
-                },
-                {
-                  "date": "2026-12-09",
-                  "vol": -11575,
-                  "val_eok": -8.66,
-                  "frgn_vol": 7075,
-                  "frgn_val_eok": 5.29
-                }
-              ],
-              "sector": "반도체",
-              "specialty": "반도체 장비",
-              "rank": 8
-            },
-            {
-              "market": "KOSDAQ",
               "code": "079370",
               "name": "제우스",
               "current_price": 11010,
@@ -2495,10 +2329,10 @@
               ],
               "sector": "반도체",
               "specialty": "반도체와반도체장비 · HBM",
-              "rank": 9
+              "rank": 8
             }
           ],
-          "frgn_holding_total_count": 97,
+          "frgn_holding_total_count": 96,
           "frgn_holding_top10": [
             {
               "market": "KOSDAQ",
@@ -9898,7 +9732,7 @@
         "total_consecutive_5d": 21,
         "total_double_buy": 4,
         "frgn_total_passed_5d_all": 20,
-        "frgn_total_consecutive_5d": 8,
+        "frgn_total_consecutive_5d": 7,
         "frgn_total_double_buy": 4
       },
       "sector_order": [
@@ -13530,7 +13364,7 @@
               "rank": 3
             }
           ],
-          "inst_holding_total_count": 13,
+          "inst_holding_total_count": 12,
           "inst_holding_top10": [
             {
               "market": "KOSPI",
@@ -13560,32 +13394,6 @@
             },
             {
               "market": "KOSPI",
-              "code": "006400",
-              "name": "삼성SDI",
-              "current_price": 485500,
-              "change_pct": 1.78,
-              "market_cap_eok": 391242.7,
-              "inst_holding_eok": 14267.4,
-              "inst_holding_ratio": 3.65,
-              "inst_holding_shares": 2938698,
-              "inst_holding_days": 250,
-              "inst_holding_basis": "최근 250거래일 누적 기준 기관 순매수 추정(현재가 평가)",
-              "inst_avg_price_20d": 453282,
-              "inst_avg_gap_pct": 7.11,
-              "inst_buy_days_20d": 9,
-              "frgn_holding_eok": 97497.7,
-              "frgn_holding_shares": 20081916,
-              "frgn_holding_ratio": 24.92,
-              "frgn_holding_source": "naver",
-              "frgn_avg_price_20d": 460438,
-              "frgn_avg_gap_pct": 5.44,
-              "frgn_buy_days_20d": 12,
-              "sector": "로봇",
-              "specialty": "휴머노이드",
-              "rank": 2
-            },
-            {
-              "market": "KOSPI",
               "code": "012330",
               "name": "현대모비스",
               "current_price": 380000,
@@ -13608,7 +13416,7 @@
               "frgn_buy_days_20d": 3,
               "sector": "로봇",
               "specialty": "피지컬 AI/휴머노이드 로봇",
-              "rank": 3
+              "rank": 2
             },
             {
               "market": "KOSPI",
@@ -13634,7 +13442,7 @@
               "frgn_buy_days_20d": 5,
               "sector": "로봇",
               "specialty": "피지컬 AI/휴머노이드 로봇",
-              "rank": 4
+              "rank": 3
             },
             {
               "market": "KOSPI",
@@ -13660,7 +13468,7 @@
               "frgn_buy_days_20d": 13,
               "sector": "로봇",
               "specialty": "로봇",
-              "rank": 5
+              "rank": 4
             },
             {
               "market": "KOSPI",
@@ -13686,7 +13494,7 @@
               "frgn_buy_days_20d": 14,
               "sector": "로봇",
               "specialty": "피지컬 AI/휴머노이드 로봇",
-              "rank": 6
+              "rank": 5
             },
             {
               "market": "KOSPI",
@@ -13712,7 +13520,7 @@
               "frgn_buy_days_20d": 7,
               "sector": "로봇",
               "specialty": "로봇",
-              "rank": 7
+              "rank": 6
             },
             {
               "market": "KOSPI",
@@ -13738,7 +13546,7 @@
               "frgn_buy_days_20d": 7,
               "sector": "로봇",
               "specialty": "피지컬 AI/휴머노이드 로봇",
-              "rank": 8
+              "rank": 7
             },
             {
               "market": "KOSPI",
@@ -13764,7 +13572,7 @@
               "frgn_buy_days_20d": 5,
               "sector": "로봇",
               "specialty": "피지컬 AI/휴머노이드 로봇",
-              "rank": 9
+              "rank": 8
             },
             {
               "market": "KOSPI",
@@ -13787,6 +13595,32 @@
               "frgn_holding_source": "naver",
               "frgn_avg_price_20d": 40910,
               "frgn_avg_gap_pct": 27.35,
+              "frgn_buy_days_20d": 10,
+              "sector": "로봇",
+              "specialty": "로봇",
+              "rank": 9
+            },
+            {
+              "market": "KOSPI",
+              "code": "010820",
+              "name": "퍼스텍",
+              "current_price": 4440,
+              "change_pct": -1.0,
+              "market_cap_eok": 2165.5,
+              "inst_holding_eok": 61.9,
+              "inst_holding_ratio": 2.86,
+              "inst_holding_shares": 1394384,
+              "inst_holding_days": 250,
+              "inst_holding_basis": "최근 250거래일 누적 기준 기관 순매수 추정(현재가 평가)",
+              "inst_avg_price_20d": 4358,
+              "inst_avg_gap_pct": 1.88,
+              "inst_buy_days_20d": 7,
+              "frgn_holding_eok": 234.3,
+              "frgn_holding_shares": 5277027,
+              "frgn_holding_ratio": 10.82,
+              "frgn_holding_source": "naver",
+              "frgn_avg_price_20d": 4255,
+              "frgn_avg_gap_pct": 4.35,
               "frgn_buy_days_20d": 10,
               "sector": "로봇",
               "specialty": "로봇",
@@ -13964,7 +13798,7 @@
               "rank": 1
             }
           ],
-          "frgn_holding_total_count": 19,
+          "frgn_holding_total_count": 18,
           "frgn_holding_top10": [
             {
               "market": "KOSPI",
@@ -14072,32 +13906,6 @@
             },
             {
               "market": "KOSPI",
-              "code": "006400",
-              "name": "삼성SDI",
-              "current_price": 485500,
-              "change_pct": 1.78,
-              "market_cap_eok": 391242.7,
-              "inst_holding_eok": 14267.4,
-              "inst_holding_ratio": 3.65,
-              "inst_holding_shares": 2938698,
-              "inst_holding_days": 250,
-              "inst_holding_basis": "최근 250거래일 누적 기준 기관 순매수 추정(현재가 평가)",
-              "inst_avg_price_20d": 453282,
-              "inst_avg_gap_pct": 7.11,
-              "inst_buy_days_20d": 9,
-              "frgn_holding_eok": 97497.7,
-              "frgn_holding_shares": 20081916,
-              "frgn_holding_ratio": 24.92,
-              "frgn_holding_source": "naver",
-              "frgn_avg_price_20d": 460438,
-              "frgn_avg_gap_pct": 5.44,
-              "frgn_buy_days_20d": 12,
-              "sector": "로봇",
-              "specialty": "휴머노이드",
-              "rank": 5
-            },
-            {
-              "market": "KOSPI",
               "code": "086280",
               "name": "현대글로비스",
               "current_price": 213000,
@@ -14120,7 +13928,7 @@
               "frgn_buy_days_20d": 15,
               "sector": "로봇",
               "specialty": "피지컬 AI/휴머노이드 로봇",
-              "rank": 6
+              "rank": 5
             },
             {
               "market": "KOSPI",
@@ -14146,7 +13954,7 @@
               "frgn_buy_days_20d": 5,
               "sector": "로봇",
               "specialty": "피지컬 AI/휴머노이드 로봇",
-              "rank": 7
+              "rank": 6
             },
             {
               "market": "KOSPI",
@@ -14172,7 +13980,7 @@
               "frgn_buy_days_20d": 13,
               "sector": "로봇",
               "specialty": "로봇",
-              "rank": 8
+              "rank": 7
             },
             {
               "market": "KOSPI",
@@ -14198,7 +14006,7 @@
               "frgn_buy_days_20d": 12,
               "sector": "로봇",
               "specialty": "피지컬 AI/휴머노이드 로봇",
-              "rank": 9
+              "rank": 8
             },
             {
               "market": "KOSPI",
@@ -14222,6 +14030,32 @@
               "frgn_avg_price_20d": 615840,
               "frgn_avg_gap_pct": -4.68,
               "frgn_buy_days_20d": 7,
+              "sector": "로봇",
+              "specialty": "로봇",
+              "rank": 9
+            },
+            {
+              "market": "KOSPI",
+              "code": "204320",
+              "name": "HL만도",
+              "current_price": 40500,
+              "change_pct": 1.38,
+              "market_cap_eok": 19017.6,
+              "inst_holding_eok": -688.4,
+              "inst_holding_ratio": -3.62,
+              "inst_holding_shares": -1699694,
+              "inst_holding_days": 250,
+              "inst_holding_basis": "최근 250거래일 누적 기준 기관 순매수 추정(현재가 평가)",
+              "inst_avg_price_20d": 37344,
+              "inst_avg_gap_pct": 8.45,
+              "inst_buy_days_20d": 15,
+              "frgn_holding_eok": 3571.5,
+              "frgn_holding_shares": 8818519,
+              "frgn_holding_ratio": 18.78,
+              "frgn_holding_source": "naver",
+              "frgn_avg_price_20d": 34472,
+              "frgn_avg_gap_pct": 17.49,
+              "frgn_buy_days_20d": 8,
               "sector": "로봇",
               "specialty": "로봇",
               "rank": 10
@@ -18495,7 +18329,7 @@
               "rank": 3
             }
           ],
-          "inst_holding_total_count": 13,
+          "inst_holding_total_count": 12,
           "inst_holding_top10": [
             {
               "market": "KOSPI",
@@ -18655,32 +18489,6 @@
             },
             {
               "market": "KOSPI",
-              "code": "028670",
-              "name": "팬오션",
-              "current_price": 4950,
-              "change_pct": -3.88,
-              "market_cap_eok": 26461.2,
-              "inst_holding_eok": 649.4,
-              "inst_holding_ratio": 2.45,
-              "inst_holding_shares": 13119715,
-              "inst_holding_days": 250,
-              "inst_holding_basis": "최근 250거래일 누적 기준 기관 순매수 추정(현재가 평가)",
-              "inst_avg_price_20d": 5692,
-              "inst_avg_gap_pct": -13.04,
-              "inst_buy_days_20d": 4,
-              "frgn_holding_eok": 5083.2,
-              "frgn_holding_shares": 102690839,
-              "frgn_holding_ratio": 19.21,
-              "frgn_holding_source": "naver",
-              "frgn_avg_price_20d": 5112,
-              "frgn_avg_gap_pct": -3.17,
-              "frgn_buy_days_20d": 17,
-              "sector": "조선",
-              "specialty": "LNG선",
-              "rank": 7
-            },
-            {
-              "market": "KOSPI",
               "code": "097230",
               "name": "HJ중공업",
               "current_price": 12020,
@@ -18703,7 +18511,7 @@
               "frgn_buy_days_20d": 15,
               "sector": "조선",
               "specialty": "조선",
-              "rank": 8
+              "rank": 7
             },
             {
               "market": "KOSPI",
@@ -18729,7 +18537,7 @@
               "frgn_buy_days_20d": 13,
               "sector": "조선",
               "specialty": "조선 · 조선기자재",
-              "rank": 9
+              "rank": 8
             },
             {
               "market": "KOSPI",
@@ -18755,181 +18563,40 @@
               "frgn_buy_days_20d": 9,
               "sector": "조선",
               "specialty": "조선",
+              "rank": 9
+            },
+            {
+              "market": "KOSPI",
+              "code": "000880",
+              "name": "한화",
+              "current_price": 90100,
+              "change_pct": 1.46,
+              "market_cap_eok": 48049.3,
+              "inst_holding_eok": 83.0,
+              "inst_holding_ratio": 0.17,
+              "inst_holding_shares": 92160,
+              "inst_holding_days": 250,
+              "inst_holding_basis": "최근 250거래일 누적 기준 기관 순매수 추정(현재가 평가)",
+              "inst_avg_price_20d": 90148,
+              "inst_avg_gap_pct": -0.05,
+              "inst_buy_days_20d": 15,
+              "frgn_holding_eok": 9547.4,
+              "frgn_holding_shares": 10596448,
+              "frgn_holding_ratio": 19.87,
+              "frgn_holding_source": "naver",
+              "frgn_avg_price_20d": 90164,
+              "frgn_avg_gap_pct": -0.07,
+              "frgn_buy_days_20d": 2,
+              "sector": "조선",
+              "specialty": "조선업",
               "rank": 10
             }
           ],
-          "frgn_consecutive_count": 1,
-          "frgn_consecutive_total_count": 1,
+          "frgn_consecutive_count": 0,
+          "frgn_consecutive_total_count": 0,
           "frgn_double_buy_count": 0,
-          "frgn_consecutive_stocks": [
-            {
-              "market": "KOSPI",
-              "code": "028670",
-              "name": "팬오션",
-              "current_price": 4950,
-              "change_pct": -3.88,
-              "market_cap_eok": 26461.2,
-              "market_cap_source": "naver",
-              "listed_shares": 534569697,
-              "inst_holding_eok": 649.4,
-              "inst_holding_ratio": 2.45,
-              "inst_holding_shares": 13119715,
-              "inst_holding_days": 250,
-              "inst_holding_basis": "최근 250거래일 누적 기준 기관 순매수 추정(현재가 평가)",
-              "inst_avg_price_20d": 5692,
-              "inst_avg_gap_pct": -13.04,
-              "inst_buy_days_20d": 4,
-              "frgn_holding_shares": 102690839,
-              "frgn_holding_eok": 5083.2,
-              "frgn_holding_ratio": 19.21,
-              "frgn_holding_source": "naver",
-              "frgn_avg_price_20d": 5112,
-              "frgn_avg_gap_pct": -3.17,
-              "frgn_buy_days_20d": 17,
-              "price_change_7d_pct": -7.89,
-              "target_price": 8623,
-              "upside_pct": 74.2,
-              "target_source": "naver",
-              "consecutive_days": 0,
-              "inst_consecutive_days": -4,
-              "streak_net_buy_eok": 0.0,
-              "streak_net_buy_vol": 0,
-              "recent_5d_net_buy_eok": -66.12,
-              "recent_5d_net_buy_vol": -1264576,
-              "frgn_consecutive_days": 8,
-              "frgn_buy_consecutive_days": 8,
-              "frgn_streak_net_buy_eok": 0.0,
-              "frgn_streak_net_buy_vol": 0,
-              "frgn_own_streak_net_buy_eok": 89.06,
-              "frgn_own_streak_net_buy_vol": 1612676,
-              "inst_during_frgn_streak_net_buy_eok": -56.75,
-              "inst_during_frgn_streak_net_buy_vol": -1093014,
-              "frgn_recent_5d_net_buy_eok": 63.99,
-              "frgn_recent_5d_net_buy_vol": 1158280,
-              "is_double_buy": false,
-              "is_double_buy_streak": false,
-              "is_frgn_double_buy_streak": false,
-              "is_double_buy_5d": false,
-              "supply_status_streak": "기관 단독",
-              "frgn_supply_status_streak": "외국인 단독",
-              "supply_status_5d": "혼조/매도",
-              "latest_trade_date": "2026-12-15",
-              "flow_source": "naver",
-              "daily_trend": [
-                {
-                  "date": "12/07",
-                  "full_date": "2026-12-07",
-                  "close_price": 5580,
-                  "change_pct": 6.08,
-                  "inst_net_buy_eok": 13.13,
-                  "frgn_net_buy_eok": 10.65,
-                  "inst_vol": 235313,
-                  "frgn_vol": 190933
-                },
-                {
-                  "date": "12/08",
-                  "full_date": "2026-12-08",
-                  "close_price": 5560,
-                  "change_pct": 0.18,
-                  "inst_net_buy_eok": -7.89,
-                  "frgn_net_buy_eok": 10.08,
-                  "inst_vol": -141975,
-                  "frgn_vol": 181214
-                },
-                {
-                  "date": "12/09",
-                  "full_date": "2026-12-09",
-                  "close_price": 5850,
-                  "change_pct": 5.22,
-                  "inst_net_buy_eok": 33.07,
-                  "frgn_net_buy_eok": 3.34,
-                  "inst_vol": 565214,
-                  "frgn_vol": 57130
-                },
-                {
-                  "date": "12/10",
-                  "full_date": "2026-12-10",
-                  "close_price": 5750,
-                  "change_pct": -1.54,
-                  "inst_net_buy_eok": -27.15,
-                  "frgn_net_buy_eok": 25.84,
-                  "inst_vol": -472112,
-                  "frgn_vol": 449420
-                },
-                {
-                  "date": "12/11",
-                  "full_date": "2026-12-11",
-                  "close_price": 5510,
-                  "change_pct": -3.67,
-                  "inst_net_buy_eok": -16.83,
-                  "frgn_net_buy_eok": 11.62,
-                  "inst_vol": -305385,
-                  "frgn_vol": 210839
-                },
-                {
-                  "date": "12/14",
-                  "full_date": "2026-12-14",
-                  "close_price": 5340,
-                  "change_pct": -2.2,
-                  "inst_net_buy_eok": -29.9,
-                  "frgn_net_buy_eok": 14.0,
-                  "inst_vol": -559998,
-                  "frgn_vol": 262158
-                },
-                {
-                  "date": "12/15",
-                  "full_date": "2026-12-15",
-                  "close_price": 5140,
-                  "change_pct": -3.75,
-                  "inst_net_buy_eok": -25.3,
-                  "frgn_net_buy_eok": 9.19,
-                  "inst_vol": -492295,
-                  "frgn_vol": 178733
-                }
-              ],
-              "recent_5d_daily": [
-                {
-                  "date": "2026-12-15",
-                  "vol": -492295,
-                  "val_eok": -25.3,
-                  "frgn_vol": 178733,
-                  "frgn_val_eok": 9.19
-                },
-                {
-                  "date": "2026-12-14",
-                  "vol": -559998,
-                  "val_eok": -29.9,
-                  "frgn_vol": 262158,
-                  "frgn_val_eok": 14.0
-                },
-                {
-                  "date": "2026-12-11",
-                  "vol": -305385,
-                  "val_eok": -16.83,
-                  "frgn_vol": 210839,
-                  "frgn_val_eok": 11.62
-                },
-                {
-                  "date": "2026-12-10",
-                  "vol": -472112,
-                  "val_eok": -27.15,
-                  "frgn_vol": 449420,
-                  "frgn_val_eok": 25.84
-                },
-                {
-                  "date": "2026-12-09",
-                  "vol": 565214,
-                  "val_eok": 33.07,
-                  "frgn_vol": 57130,
-                  "frgn_val_eok": 3.34
-                }
-              ],
-              "sector": "조선",
-              "specialty": "LNG선",
-              "rank": 1
-            }
-          ],
-          "frgn_holding_total_count": 20,
+          "frgn_consecutive_stocks": [],
+          "frgn_holding_total_count": 19,
           "frgn_holding_top10": [
             {
               "market": "KOSPI",
@@ -19141,32 +18808,6 @@
             },
             {
               "market": "KOSPI",
-              "code": "028670",
-              "name": "팬오션",
-              "current_price": 4950,
-              "change_pct": -3.88,
-              "market_cap_eok": 26461.2,
-              "inst_holding_eok": 649.4,
-              "inst_holding_ratio": 2.45,
-              "inst_holding_shares": 13119715,
-              "inst_holding_days": 250,
-              "inst_holding_basis": "최근 250거래일 누적 기준 기관 순매수 추정(현재가 평가)",
-              "inst_avg_price_20d": 5692,
-              "inst_avg_gap_pct": -13.04,
-              "inst_buy_days_20d": 4,
-              "frgn_holding_eok": 5083.2,
-              "frgn_holding_shares": 102690839,
-              "frgn_holding_ratio": 19.21,
-              "frgn_holding_source": "naver",
-              "frgn_avg_price_20d": 5112,
-              "frgn_avg_gap_pct": -3.17,
-              "frgn_buy_days_20d": 17,
-              "sector": "조선",
-              "specialty": "LNG선",
-              "rank": 9
-            },
-            {
-              "market": "KOSPI",
               "code": "082740",
               "name": "한화엔진",
               "current_price": 29650,
@@ -19187,6 +18828,32 @@
               "frgn_avg_price_20d": 22053,
               "frgn_avg_gap_pct": 34.45,
               "frgn_buy_days_20d": 4,
+              "sector": "조선",
+              "specialty": "조선 · 조선기자재",
+              "rank": 9
+            },
+            {
+              "market": "KOSPI",
+              "code": "071970",
+              "name": "HD현대마린엔진",
+              "current_price": 40350,
+              "change_pct": -0.62,
+              "market_cap_eok": 13687.3,
+              "inst_holding_eok": 103.5,
+              "inst_holding_ratio": 0.76,
+              "inst_holding_shares": 256405,
+              "inst_holding_days": 250,
+              "inst_holding_basis": "최근 250거래일 누적 기준 기관 순매수 추정(현재가 평가)",
+              "inst_avg_price_20d": 37299,
+              "inst_avg_gap_pct": 8.18,
+              "inst_buy_days_20d": 10,
+              "frgn_holding_eok": 1942.2,
+              "frgn_holding_shares": 4813383,
+              "frgn_holding_ratio": 14.19,
+              "frgn_holding_source": "naver",
+              "frgn_avg_price_20d": 34887,
+              "frgn_avg_gap_pct": 15.66,
+              "frgn_buy_days_20d": 13,
               "sector": "조선",
               "specialty": "조선 · 조선기자재",
               "rank": 10
@@ -22580,7 +22247,7 @@
           "rank": 2
         }
       ],
-      "inst_holding_total_count": 61,
+      "inst_holding_total_count": 60,
       "inst_holding_top10": [
         {
           "market": "KOSDAQ",
@@ -22843,8 +22510,8 @@
           "rank": 10
         }
       ],
-      "frgn_consecutive_count": 9,
-      "frgn_consecutive_total_count": 9,
+      "frgn_consecutive_count": 8,
+      "frgn_consecutive_total_count": 8,
       "frgn_double_buy_count": 1,
       "frgn_consecutive_stocks": [
         {
@@ -24011,172 +23678,6 @@
         },
         {
           "market": "KOSDAQ",
-          "code": "171090",
-          "name": "선익시스템",
-          "current_price": 75300,
-          "change_pct": -0.92,
-          "market_cap_eok": 7626.1,
-          "market_cap_source": "naver",
-          "listed_shares": 10127623,
-          "inst_holding_eok": 751.1,
-          "inst_holding_ratio": 9.85,
-          "inst_holding_shares": 997462,
-          "inst_holding_days": 250,
-          "inst_holding_basis": "최근 250거래일 누적 기준 기관 순매수 추정(현재가 평가)",
-          "inst_avg_price_20d": 75652,
-          "inst_avg_gap_pct": -0.47,
-          "inst_buy_days_20d": 8,
-          "frgn_holding_shares": 211667,
-          "frgn_holding_eok": 159.4,
-          "frgn_holding_ratio": 2.09,
-          "frgn_holding_source": "naver",
-          "frgn_avg_price_20d": 74545,
-          "frgn_avg_gap_pct": 1.01,
-          "frgn_buy_days_20d": 15,
-          "price_change_7d_pct": 6.15,
-          "target_price": 117333,
-          "upside_pct": 55.82,
-          "target_source": "naver",
-          "consecutive_days": 1,
-          "inst_consecutive_days": 1,
-          "streak_net_buy_eok": 4.58,
-          "streak_net_buy_vol": 6035,
-          "recent_5d_net_buy_eok": -41.06,
-          "recent_5d_net_buy_vol": -56957,
-          "frgn_consecutive_days": 5,
-          "frgn_buy_consecutive_days": 5,
-          "frgn_streak_net_buy_eok": 2.08,
-          "frgn_streak_net_buy_vol": 2746,
-          "frgn_own_streak_net_buy_eok": 25.21,
-          "frgn_own_streak_net_buy_vol": 34479,
-          "inst_during_frgn_streak_net_buy_eok": -41.06,
-          "inst_during_frgn_streak_net_buy_vol": -56957,
-          "frgn_recent_5d_net_buy_eok": 25.21,
-          "frgn_recent_5d_net_buy_vol": 34479,
-          "is_double_buy": false,
-          "is_double_buy_streak": false,
-          "is_frgn_double_buy_streak": false,
-          "is_double_buy_5d": false,
-          "supply_status_streak": "기관 단독",
-          "frgn_supply_status_streak": "외국인 단독",
-          "supply_status_5d": "혼조/매도",
-          "latest_trade_date": "2026-12-15",
-          "flow_source": "naver",
-          "daily_trend": [
-            {
-              "date": "12/07",
-              "full_date": "2026-12-07",
-              "close_price": 71500,
-              "change_pct": -2.05,
-              "inst_net_buy_eok": 4.85,
-              "frgn_net_buy_eok": -5.74,
-              "inst_vol": 6789,
-              "frgn_vol": -8022
-            },
-            {
-              "date": "12/08",
-              "full_date": "2026-12-08",
-              "close_price": 73600,
-              "change_pct": 3.81,
-              "inst_net_buy_eok": 2.08,
-              "frgn_net_buy_eok": -4.75,
-              "inst_vol": 2821,
-              "frgn_vol": -6458
-            },
-            {
-              "date": "12/09",
-              "full_date": "2026-12-09",
-              "close_price": 74800,
-              "change_pct": 1.36,
-              "inst_net_buy_eok": -8.66,
-              "frgn_net_buy_eok": 5.29,
-              "inst_vol": -11575,
-              "frgn_vol": 7075
-            },
-            {
-              "date": "12/10",
-              "full_date": "2026-12-10",
-              "close_price": 72000,
-              "change_pct": -2.7,
-              "inst_net_buy_eok": -28.42,
-              "frgn_net_buy_eok": 9.04,
-              "inst_vol": -39466,
-              "frgn_vol": 12549
-            },
-            {
-              "date": "12/11",
-              "full_date": "2026-12-11",
-              "close_price": 71000,
-              "change_pct": -1.53,
-              "inst_net_buy_eok": -5.76,
-              "frgn_net_buy_eok": 1.72,
-              "inst_vol": -8116,
-              "frgn_vol": 2421
-            },
-            {
-              "date": "12/14",
-              "full_date": "2026-12-14",
-              "close_price": 73100,
-              "change_pct": 4.28,
-              "inst_net_buy_eok": -2.8,
-              "frgn_net_buy_eok": 7.08,
-              "inst_vol": -3835,
-              "frgn_vol": 9688
-            },
-            {
-              "date": "12/15",
-              "full_date": "2026-12-15",
-              "close_price": 75900,
-              "change_pct": 3.97,
-              "inst_net_buy_eok": 4.58,
-              "frgn_net_buy_eok": 2.08,
-              "inst_vol": 6035,
-              "frgn_vol": 2746
-            }
-          ],
-          "recent_5d_daily": [
-            {
-              "date": "2026-12-15",
-              "vol": 6035,
-              "val_eok": 4.58,
-              "frgn_vol": 2746,
-              "frgn_val_eok": 2.08
-            },
-            {
-              "date": "2026-12-14",
-              "vol": -3835,
-              "val_eok": -2.8,
-              "frgn_vol": 9688,
-              "frgn_val_eok": 7.08
-            },
-            {
-              "date": "2026-12-11",
-              "vol": -8116,
-              "val_eok": -5.76,
-              "frgn_vol": 2421,
-              "frgn_val_eok": 1.72
-            },
-            {
-              "date": "2026-12-10",
-              "vol": -39466,
-              "val_eok": -28.42,
-              "frgn_vol": 12549,
-              "frgn_val_eok": 9.04
-            },
-            {
-              "date": "2026-12-09",
-              "vol": -11575,
-              "val_eok": -8.66,
-              "frgn_vol": 7075,
-              "frgn_val_eok": 5.29
-            }
-          ],
-          "sector": "반도체",
-          "specialty": "반도체 장비",
-          "rank": 8
-        },
-        {
-          "market": "KOSDAQ",
           "code": "079370",
           "name": "제우스",
           "current_price": 11010,
@@ -24339,10 +23840,10 @@
           ],
           "sector": "반도체",
           "specialty": "반도체와반도체장비 · HBM",
-          "rank": 9
+          "rank": 8
         }
       ],
-      "frgn_holding_total_count": 97,
+      "frgn_holding_total_count": 96,
       "frgn_holding_top10": [
         {
           "market": "KOSDAQ",
