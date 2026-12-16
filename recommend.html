@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>오늘의 수급 기반 추천 전략 · 코스닥·코스피 기관·외국인 분석</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #263248;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --violet: #8b5cf6;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --up: #f43f5e;
+      --up-soft: rgba(244, 63, 94, 0.14);
+      --down: #38bdf8;
+      --down-soft: rgba(56, 189, 248, 0.14);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(16, 185, 129, 0.14) 0%, transparent 38%),
+        radial-gradient(circle at top right, rgba(124, 58, 237, 0.2) 0%, var(--bg) 48%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 28px 18px 60px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 22px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #34d399;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    h1 {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .header-right {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .nav-link-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      color: #e2e8f0;
+      background: var(--surface);
+      border: 1px solid #334155;
+      transition: all 0.16s ease;
+    }
+
+    .nav-link-btn:hover {
+      border-color: #60a5fa;
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .nav-link-btn.frgn-link {
+      border-color: rgba(139, 92, 246, 0.5);
+      background: rgba(124, 58, 237, 0.14);
+      color: #ddd6fe;
+    }
+
+    .meta-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 13px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .meta-pill strong {
+      color: var(--text);
+      margin-left: 6px;
+      font-weight: 700;
+    }
+
+    /* Filter & Style Bar */
+    .control-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding: 12px 14px;
+      background: linear-gradient(180deg, rgba(17, 24, 39, 0.96), rgba(15, 23, 42, 0.96));
+      border: 1px solid #334155;
+      border-radius: 16px;
+    }
+
+    .pill-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .group-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    .filter-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.85);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-btn:hover {
+      color: var(--text);
+      border-color: #475569;
+    }
+
+    .filter-btn.active {
+      background: linear-gradient(135deg, #059669, #10b981);
+      border-color: #34d399;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.32);
+    }
+
+    .filter-btn.style-active {
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      border-color: #818cf8;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(79, 70, 229, 0.34);
+    }
+
+    /* Hero Diagnosis & Allocation Grid */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    @media (max-width: 1024px) {
+      .hero-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+    }
+
+    .panel-head {
+      padding: 15px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-title {
+      font-size: 16px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-caption {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .panel-body {
+      padding: 18px 20px;
+    }
+
+    .regime-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 680px) {
+      .regime-cards {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .regime-card {
+      background: #0f172a;
+      border: 1px solid #263248;
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .regime-card.inst { border-top: 3px solid #3b82f6; }
+    .regime-card.frgn { border-top: 3px solid #8b5cf6; }
+    .regime-card.both { border-top: 3px solid #f43f5e; }
+
+    .regime-label {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .regime-main {
+      font-size: 18px;
+      font-weight: 800;
+      margin-top: 4px;
+      color: var(--text);
+    }
+
+    .regime-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .diagnosis-summary {
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      border-radius: 12px;
+      padding: 13px 15px;
+      font-size: 13px;
+      color: #d1fae5;
+      line-height: 1.65;
+    }
+
+    .diagnosis-summary strong {
+      color: #ffffff;
+    }
+
+    /* Portfolio Allocation Box */
+    .alloc-bar {
+      display: flex;
+      height: 16px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #0f172a;
+      border: 1px solid #334155;
+      margin: 12px 0 14px;
+    }
+
+    .alloc-seg {
+      height: 100%;
+      transition: width 0.3s ease;
+    }
+
+    .seg-core { background: linear-gradient(90deg, #e11d48, #fb7185); }
+    .seg-swing { background: linear-gradient(90deg, #6d28d9, #a78bfa); }
+    .seg-trend { background: linear-gradient(90deg, #2563eb, #60a5fa); }
+    .seg-cash { background: #475569; }
+
+    .alloc-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .alloc-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: #0f172a;
+      border: 1px solid #263248;
+      font-size: 12.5px;
+    }
+
+    .alloc-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 3px;
+      margin-right: 6px;
+    }
+
+    .alloc-pct {
+      font-weight: 800;
+      font-size: 14px;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+
+    /* Sector Comparison Matrix */
+    .matrix-panel {
+      margin-bottom: 24px;
+    }
+
+    .matrix-wrap {
+      overflow-x: auto;
+    }
+
+    table.matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 780px;
+      font-size: 13px;
+    }
+
+    table.matrix-table th {
+      background: #0f172a;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    table.matrix-table td {
+      padding: 11px 12px;
+      border-bottom: 1px solid rgba(38, 50, 72, 0.7);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    table.matrix-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .flow-meter {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 150px;
+    }
+
+    .meter-track {
+      flex: 1;
+      height: 8px;
+      border-radius: 999px;
+      background: #0f172a;
+      overflow: hidden;
+      border: 1px solid #263248;
+    }
+
+    .meter-fill-inst {
+      height: 100%;
+      background: linear-gradient(90deg, #2563eb, #60a5fa);
+      border-radius: 999px;
+    }
+
+    .meter-fill-frgn {
+      height: 100%;
+      background: linear-gradient(90deg, #7c3aed, #c084fc);
+      border-radius: 999px;
+    }
+
+    .signal-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .sig-both { background: rgba(244, 63, 94, 0.18); color: #fecdd3; border: 1px solid rgba(244, 63, 94, 0.45); }
+    .sig-inst { background: rgba(59, 130, 246, 0.16); color: #bfdbfe; border: 1px solid rgba(59, 130, 246, 0.4); }
+    .sig-frgn { background: rgba(139, 92, 246, 0.18); color: #ddd6fe; border: 1px solid rgba(139, 92, 246, 0.45); }
+    .sig-quiet { background: rgba(148, 163, 184, 0.12); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.25); }
+
+    /* Strategy Sections */
+    .strategy-section {
+      margin-bottom: 26px;
+    }
+
+    .section-banner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 18px;
+      border-radius: 14px 14px 0 0;
+      border: 1px solid var(--border);
+      border-bottom: none;
+    }
+
+    .section-banner.core {
+      background: linear-gradient(135deg, rgba(225, 29, 72, 0.22), rgba(17, 24, 39, 0.96));
+      border-top: 3px solid #f43f5e;
+    }
+
+    .section-banner.swing {
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.24), rgba(17, 24, 39, 0.96));
+      border-top: 3px solid #8b5cf6;
+    }
+
+    .section-banner.trend {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.22), rgba(17, 24, 39, 0.96));
+      border-top: 3px solid #3b82f6;
+    }
+
+    .section-banner.caution {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(17, 24, 39, 0.96));
+      border-top: 3px solid #f59e0b;
+    }
+
+    .section-title {
+      font-size: 16.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-desc {
+      font-size: 12.5px;
+      color: #cbd5e1;
+      margin-top: 3px;
+    }
+
+    .section-count {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+    }
+
+    .cards-container {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0 0 14px 14px;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 14px;
+    }
+
+    .rec-card {
+      background: #0f172a;
+      border: 1px solid #263248;
+      border-radius: 13px;
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      transition: border-color 0.16s ease, transform 0.16s ease;
+    }
+
+    .rec-card:hover {
+      border-color: #475569;
+      transform: translateY(-2px);
+    }
+
+    .rec-card.is-caution {
+      border-color: rgba(245, 158, 11, 0.35);
+      background: rgba(245, 158, 11, 0.04);
+    }
+
+    .rec-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .rec-name-link {
+      color: #ffffff;
+      text-decoration: none;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .rec-name-link:hover {
+      color: #60a5fa;
+      text-decoration: underline;
+    }
+
+    .rec-code {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-left: 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .rec-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 5px;
+    }
+
+    .mini-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(59, 130, 246, 0.14);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.25);
+    }
+
+    .mini-tag.mkt-kospi {
+      background: rgba(13, 148, 136, 0.18);
+      color: #5eead4;
+      border-color: rgba(20, 184, 166, 0.35);
+    }
+
+    .mini-tag.hot {
+      background: rgba(244, 63, 94, 0.2);
+      color: #fecdd3;
+      border-color: rgba(244, 63, 94, 0.45);
+    }
+
+    .mini-tag.gold {
+      background: rgba(250, 204, 21, 0.18);
+      color: #fde047;
+      border-color: rgba(250, 204, 21, 0.45);
+    }
+
+    .mini-tag.warn {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+
+    .score-pill {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 54px;
+      padding: 5px 8px;
+      border-radius: 10px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.38);
+      color: #6ee7b7;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .score-pill.warn-pill {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
+
+    .score-num {
+      font-size: 16px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .score-lbl {
+      font-size: 9.5px;
+      font-weight: 700;
+      opacity: 0.9;
+    }
+
+    .price-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(30, 41, 59, 0.55);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .price-main {
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .price-meta {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .sparkline-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+    }
+
+    .sparkline-svg {
+      width: 78px;
+      height: 24px;
+      display: block;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-box {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #1e293b;
+      border-radius: 9px;
+      padding: 8px 10px;
+    }
+
+    .metric-lbl {
+      font-size: 10.5px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .metric-val {
+      font-size: 13px;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    .metric-sub {
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .rec-comment {
+      font-size: 12px;
+      color: #cbd5e1;
+      background: rgba(59, 130, 246, 0.08);
+      border-left: 3px solid #3b82f6;
+      padding: 8px 10px;
+      border-radius: 6px;
+      line-height: 1.5;
+    }
+
+    .rec-card.is-caution .rec-comment {
+      background: rgba(245, 158, 11, 0.09);
+      border-left-color: #f59e0b;
+      color: #fde68a;
+    }
+
+    .up { color: var(--up); }
+    .down { color: var(--down); }
+    .flat { color: var(--muted); }
+    .th-left, .td-left { text-align: left; }
+    .th-right, .td-right { text-align: right; }
+    .th-center, .td-center { text-align: center; }
+
+    .empty-box {
+      grid-column: 1 / -1;
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+
+    .disclaimer {
+      margin-top: 24px;
+      padding: 14px 18px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="brand-kicker">AI Flow Strategy &amp; Stock Picks · Daily Auto-Generated</div>
+        <h1>🧭 오늘의 수급 기반 투자 방향 · 추천 페이지</h1>
+        <div class="subtitle">기관·외국인 5거래일+ 연속 순매수 종목의 교집합(쌍끌이), 20일 평단가 괴리율, 목표주가 여력, 단기 과열도를 매일 자동 분석합니다.</div>
+      </div>
+      <div class="header-right">
+        <a class="nav-link-btn" href="index.html">← 📊 기관 기준 대시보드</a>
+        <a class="nav-link-btn frgn-link" href="index.html#foreign">🌐 외국인 기준 대시보드</a>
+        <div class="meta-pill">기준 거래일<strong id="metaTradeDate">-</strong></div>
+        <div class="meta-pill">갱신<strong id="metaUpdatedAt">-</strong></div>
+      </div>
+    </header>
+
+    <div class="control-bar">
+      <div class="pill-group" id="marketFilterGroup">
+        <span class="group-label">시장 필터:</span>
+        <button class="filter-btn active" type="button" data-market="ALL">전체 (코스닥+코스피)</button>
+        <button class="filter-btn" type="button" data-market="KOSDAQ">코스닥 (KOSDAQ)</button>
+        <button class="filter-btn" type="button" data-market="KOSPI">코스피 (KOSPI)</button>
+      </div>
+      <div class="pill-group" id="styleFilterGroup">
+        <span class="group-label">투자 성향:</span>
+        <button class="filter-btn" type="button" data-style="stable">🛡️ 안정형</button>
+        <button class="filter-btn style-active" type="button" data-style="balanced">⚖️ 균형형 (추천)</button>
+        <button class="filter-btn" type="button" data-style="aggressive">🚀 공격형</button>
+      </div>
+    </div>
+
+    <div class="hero-grid">
+      <section class="panel">
+        <div class="panel-head">
+          <div class="panel-title">🔍 오늘의 시장 수급 판도 자동 진단</div>
+          <div class="panel-caption" id="regimeCaption">데이터 분석 중...</div>
+        </div>
+        <div class="panel-body">
+          <div class="regime-cards" id="regimeCards"></div>
+          <div class="diagnosis-summary" id="diagnosisSummary">데이터를 불러오는 중입니다...</div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div class="panel-title" id="allocTitle">⚖️ 추천 포트폴리오 비중 가이드</div>
+          <div class="panel-caption">성향 버튼 클릭 시 실시간 전환</div>
+        </div>
+        <div class="panel-body" id="allocBody"></div>
+      </section>
+    </div>
+
+    <section class="panel matrix-panel">
+      <div class="panel-head">
+        <div class="panel-title">📊 7대 섹터 기관 vs 외국인 수급 비교 매트릭스</div>
+        <div class="panel-caption">5거래일+ 연속 순매수 TOP 10 기준 섹터별 자금 집중도 비교</div>
+      </div>
+      <div class="matrix-wrap">
+        <table class="matrix-table">
+          <thead>
+            <tr>
+              <th class="th-left">섹터</th>
+              <th class="th-right">기관 종목수 (🔥쌍끌이)</th>
+              <th class="th-left">기관 누적 순매수</th>
+              <th class="th-right">외국인 종목수 (🔥쌍끌이)</th>
+              <th class="th-left">외국인 누적 순매수</th>
+              <th class="th-center">수급 시그널</th>
+            </tr>
+          </thead>
+          <tbody id="sectorMatrixBody">
+            <tr><td colspan="6" class="empty-box">데이터 로딩 중...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="strategy-section">
+      <div class="section-banner core">
+        <div>
+          <div class="section-title">🥇 전략 1 [코어 · 최우선] 기관+외국인 🔥쌍끌이 &amp; 평단 부담 적은 주도주</div>
+          <div class="section-desc">수급 주체 간 충돌 없이 같은 방향을 보면서 단기 과열(7일 +25% 이상 또는 평단 괴리 +15% 이상)되지 않은 핵심 종목</div>
+        </div>
+        <span class="section-count" id="coreCount">0종목</span>
+      </div>
+      <div class="cards-container" id="coreCards"></div>
+    </section>
+
+    <section class="strategy-section">
+      <div class="section-banner swing">
+        <div>
+          <div class="section-title">🥈 전략 2 [스윙 · 손익비 최상] 외국인 연속 매집 + 단기 조정(눌림목) 종목</div>
+          <div class="section-desc">외국인이 5~15거래일 연속 매집 중이며 현재가가 외국인 20일 평단가 부근(≤ +5%)에 머문 역발상 기회 종목 (기관 매도 둔화 시 분할 진입 유리)</div>
+        </div>
+        <span class="section-count" id="swingCount">0종목</span>
+      </div>
+      <div class="cards-container" id="swingCards"></div>
+    </section>
+
+    <section class="strategy-section">
+      <div class="section-banner trend">
+        <div>
+          <div class="section-title">🥉 전략 3 [선별 추세] 기관 대량 매집 + 평단가 부근 우량주</div>
+          <div class="section-desc">기관 5거래일+ 연속 50억 원 이상 유입되면서 20일 평단가 대비 이격(≤ +8%)이 과도하지 않은 추세 선별 종목</div>
+        </div>
+        <span class="section-count" id="trendCount">0종목</span>
+      </div>
+      <div class="cards-container" id="trendCards"></div>
+    </section>
+
+    <section class="strategy-section">
+      <div class="section-banner caution">
+        <div>
+          <div class="section-title">⚠️ 전략 4 [추격 매수 주의 · 과열 경계] 단기 급등 / 평단가 이격 과다 종목</div>
+          <div class="section-desc">최근 7거래일 +20% 이상 급등했거나 수급 20일 평단가 대비 +12% 이상 벌어져 신규 추격 시 차익실현 위험이 높은 구간 (눌림목 대기 권장)</div>
+        </div>
+        <span class="section-count" id="cautionCount">0종목</span>
+      </div>
+      <div class="cards-container" id="cautionCards"></div>
+    </section>
+
+    <div class="disclaimer">
+      • <strong>자동 추천 산출 기준</strong>: 매일 갱신되는 <code>data.json</code>(시총 2,000억 원+ 보통주 Zero-Base 스캔 결과)을 바탕으로 ① 기관·외국인 동시 5일+ 연속 및 🔥쌍끌이 여부 ② 최근 20거래일 수급 평단가 대비 괴리율(추격 부담) ③ 증권사 목표주가 괴리율 ④ 최근 7거래일 변동률(과열 여부)을 종합 점수화해 자동 분류합니다.<br>
+      • 본 페이지는 수급 데이터 기반 투자 참고용 자동 분석 도구이며, 특정 종목의 매수·매도를 보장하지 않습니다. 최종 투자 판단과 책임은 투자자 본인에게 있습니다.
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script>
+    let appData = null;
+    let selectedMarket = "ALL";       // "ALL" | "KOSDAQ" | "KOSPI"
+    let selectedStyle = "balanced";   // "stable" | "balanced" | "aggressive"
+
+    const ALLOC_PROFILES = {
+      stable: {
+        title: "🛡️ 안정형 포트폴리오 비중 (대형·쌍끌이 중심)",
+        items: [
+          { cls: "seg-core", color: "#fb7185", name: "코어 (쌍끌이 대형·안정)", pct: 55, desc: "기관+외국인 합의 대형주 중심, 평단가 부근 분할 매수" },
+          { cls: "seg-swing", color: "#a78bfa", name: "스윙 (외인 조정 매집)", pct: 20, desc: "기관 매도 진정 확인 후 소액 분할 진입" },
+          { cls: "seg-trend", color: "#60a5fa", name: "선별 추세 (기관 우량)", pct: 5, desc: "평단가 부근 대형주 소량 편입" },
+          { cls: "seg-cash", color: "#64748b", name: "현금 대기자금", pct: 20, desc: "변동성 확대 및 조정 시 분할 대응용" },
+        ],
+      },
+      balanced: {
+        title: "⚖️ 균형형 바벨 전략 (추천 · 쌍끌이 + 외인 눌림목)",
+        items: [
+          { cls: "seg-core", color: "#fb7185", name: "코어 (쌍끌이 주도주)", pct: 40, desc: "기관+외국인 공통 강세 섹터 핵심 종목" },
+          { cls: "seg-swing", color: "#a78bfa", name: "스윙 (외인 조정 매집)", pct: 35, desc: "조정받은 반도체·K-뷰티 등 손익비 최상 구간 분산" },
+          { cls: "seg-trend", color: "#60a5fa", name: "선별 추세 (기관 대량)", pct: 5, desc: "평단가 괴리 낮은 기관 집중주 선별" },
+          { cls: "seg-cash", color: "#64748b", name: "현금 대기자금", pct: 20, desc: "기관 매도→매수 전환 시점 불타기/방어용" },
+        ],
+      },
+      aggressive: {
+        title: "🚀 공격형 포트폴리오 비중 (반도체 스윙·모멘텀 강화)",
+        items: [
+          { cls: "seg-core", color: "#fb7185", name: "코어 (쌍끌이 대장주)", pct: 30, desc: "로봇·바이오 쌍끌이 대장주 중심" },
+          { cls: "seg-swing", color: "#a78bfa", name: "스윙 (외인 집중 매집)", pct: 45, desc: "외국인 10일+ 연속 매집 & 목표가 괴리 큰 종목 집중" },
+          { cls: "seg-trend", color: "#60a5fa", name: "선별 추세 (기관 대량)", pct: 15, desc: "강한 기관 수급 유입 섹터 추세 추종" },
+          { cls: "seg-cash", color: "#64748b", name: "현금 대기자금", pct: 10, desc: "단기 리밸런싱·손절 재진입 여력" },
+        ],
+      },
+    };
+
+    function fmtNum(n) {
+      if (n === null || n === undefined) return "-";
+      return Number(n).toLocaleString("ko-KR");
+    }
+
+    function fmtPrice(n) {
+      return n !== null && n !== undefined ? `${fmtNum(n)}원` : "-";
+    }
+
+    function fmtEok(n, signed = true) {
+      if (n === null || n === undefined) return "-";
+      const num = Number(n);
+      const sign = signed && num > 0 ? "+" : "";
+      if (Math.abs(num) >= 1000) {
+        return `${sign}${Math.round(num).toLocaleString("ko-KR")}억`;
+      }
+      return `${sign}${num.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}억`;
+    }
+
+    function fmtPct(n, digits = 1) {
+      if (n === null || n === undefined) return "-";
+      const num = Number(n);
+      const sign = num > 0 ? "+" : "";
+      return `${sign}${num.toFixed(digits)}%`;
+    }
+
+    function flowCls(n) {
+      if (n === null || n === undefined) return "flat";
+      return Number(n) > 0 ? "up" : (Number(n) < 0 ? "down" : "flat");
+    }
+
+    function renderSparklineSvg(dailyTrend, code) {
+      const valid = (dailyTrend || []).filter((d) => d.close_price !== null && d.close_price !== undefined);
+      if (valid.length < 2) return "";
+      const prices = valid.map((d) => Number(d.close_price));
+      const first = prices[0];
+      const last = prices[prices.length - 1];
+      const stroke = last > first ? "#f43f5e" : (last < first ? "#38bdf8" : "#94a3b8");
+      const w = 78;
+      const h = 24;
+      const padX = 3;
+      const padY = 4;
+      const minP = Math.min(...prices);
+      const maxP = Math.max(...prices);
+      const span = maxP - minP || 1;
+      const stepX = (w - padX * 2) / (prices.length - 1);
+      const pts = prices.map((p, i) => [
+        +(padX + i * stepX).toFixed(1),
+        maxP === minP ? +(h / 2).toFixed(1) : +(padY + (1 - (p - minP) / span) * (h - padY * 2)).toFixed(1),
+      ]);
+      const linePts = pts.map(([x, y]) => `${x},${y}`).join(" ");
+      const lastPt = pts[pts.length - 1];
+      return `
+        <svg class="sparkline-svg" viewBox="0 0 ${w} ${h}" aria-label="7일 추세">
+          <polyline points="${linePts}" fill="none" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="2.5" fill="${stroke}" />
+        </svg>
+      `;
+    }
+
+    function getFilteredMarketKeys() {
+      const order = appData?.market_order || Object.keys(appData?.markets || {});
+      if (selectedMarket === "ALL") return order;
+      return order.filter((m) => m === selectedMarket);
+    }
+
+    function buildAnalysisModel() {
+      const marketKeys = getFilteredMarketKeys();
+      const sectorOrder = appData?.sector_order || ["반도체", "반도체 기판", "로봇", "K-뷰티", "K-엔터", "조선", "바이오"];
+
+      const instMap = new Map();
+      const frgnMap = new Map();
+      const sectorStats = {};
+      sectorOrder.forEach((sec) => {
+        sectorStats[sec] = {
+          sector: sec,
+          instCodes: new Set(),
+          instDoubleCodes: new Set(),
+          instAmt: 0,
+          frgnCodes: new Set(),
+          frgnDoubleCodes: new Set(),
+          frgnAmt: 0,
+        };
+      });
+
+      marketKeys.forEach((mk) => {
+        const m = appData.markets[mk];
+        if (!m) return;
+        (m.sector_order || sectorOrder).forEach((secName) => {
+          const sec = m.sectors?.[secName];
+          if (!sec) return;
+          const st = sectorStats[secName] || (sectorStats[secName] = {
+            sector: secName,
+            instCodes: new Set(),
+            instDoubleCodes: new Set(),
+            instAmt: 0,
+            frgnCodes: new Set(),
+            frgnDoubleCodes: new Set(),
+            frgnAmt: 0,
+          });
+
+          (sec.consecutive_stocks || []).forEach((item) => {
+            if (!st.instCodes.has(item.code)) {
+              st.instCodes.add(item.code);
+              st.instAmt += Number(item.streak_net_buy_eok || 0);
+              if (item.is_double_buy_streak) st.instDoubleCodes.add(item.code);
+            }
+            const existing = instMap.get(item.code);
+            if (!existing) {
+              instMap.set(item.code, { ...item, sectors: [secName] });
+            } else if (!existing.sectors.includes(secName)) {
+              existing.sectors.push(secName);
+            }
+          });
+
+          (sec.frgn_consecutive_stocks || []).forEach((item) => {
+            if (!st.frgnCodes.has(item.code)) {
+              st.frgnCodes.add(item.code);
+              st.frgnAmt += Number(item.frgn_own_streak_net_buy_eok || 0);
+              if (item.is_frgn_double_buy_streak) st.frgnDoubleCodes.add(item.code);
+            }
+            const existing = frgnMap.get(item.code);
+            if (!existing) {
+              frgnMap.set(item.code, { ...item, sectors: [secName] });
+            } else if (!existing.sectors.includes(secName)) {
+              existing.sectors.push(secName);
+            }
+          });
+        });
+      });
+
+      // Merge unique universe of 5d+ consecutive stocks
+      const allCodes = new Set([...instMap.keys(), ...frgnMap.keys()]);
+      const coreList = [];
+      const swingList = [];
+      const trendList = [];
+      const cautionList = [];
+      const both5dList = [];
+
+      allCodes.forEach((code) => {
+        const inInst = instMap.has(code);
+        const inFrgn = frgnMap.has(code);
+        const raw = inInst ? instMap.get(code) : frgnMap.get(code);
+        const mergedSectors = [...new Set([...(instMap.get(code)?.sectors || []), ...(frgnMap.get(code)?.sectors || [])])];
+
+        const isBoth5d = inInst && inFrgn;
+        const isInstDouble = inInst && Boolean(raw.is_double_buy_streak);
+        const isFrgnDouble = inFrgn && Boolean(raw.is_frgn_double_buy_streak);
+        const isDouble = isBoth5d || isInstDouble || isFrgnDouble;
+
+        const instAmt = inInst ? Number(raw.streak_net_buy_eok || 0) : Number(raw.inst_during_frgn_streak_net_buy_eok || 0);
+        const frgnAmt = inFrgn ? Number(raw.frgn_own_streak_net_buy_eok || 0) : Number(raw.frgn_streak_net_buy_eok || 0);
+        const priInvestor = isBoth5d ? (frgnAmt > instAmt ? "frgn" : "inst") : (inFrgn && !inInst ? "frgn" : "inst");
+        const priAmt = priInvestor === "frgn" ? frgnAmt : instAmt;
+        const priGap = priInvestor === "frgn" ? raw.frgn_avg_gap_pct : raw.inst_avg_gap_pct;
+        const priDays = priInvestor === "frgn"
+          ? Number(raw.frgn_buy_consecutive_days || Math.max(0, Number(raw.frgn_consecutive_days || 0)))
+          : Number(raw.consecutive_days || 0);
+        const p7 = raw.price_change_7d_pct;
+        const upside = raw.upside_pct;
+
+        const isOverheated = (p7 !== null && p7 !== undefined && Number(p7) >= 20)
+          || (priGap !== null && priGap !== undefined && Number(priGap) >= 12);
+
+        const entry = {
+          ...raw,
+          sectors: mergedSectors,
+          inInst,
+          inFrgn,
+          isBoth5d,
+          isDouble,
+          priInvestor,
+          priAmt,
+          priGap,
+          priDays,
+          instAmtDisplay: instAmt,
+          frgnAmtDisplay: frgnAmt,
+        };
+
+        if (isBoth5d) both5dList.push(entry);
+
+        // Compute transparent conviction score (0~99)
+        let score = 55;
+        if (isBoth5d) score += 20;
+        else if (isDouble) score += 14;
+        if (priAmt >= 500) score += 12;
+        else if (priAmt >= 200) score += 9;
+        else if (priAmt >= 80) score += 6;
+        else if (priAmt >= 30) score += 3;
+
+        if (priDays >= 10) score += 7;
+        else if (priDays >= 7) score += 4;
+
+        if (priGap !== null && priGap !== undefined) {
+          const g = Number(priGap);
+          if (g <= 1.5 && g >= -8) score += 10;
+          else if (g <= 4.5) score += 6;
+          else if (g >= 12) score -= 12;
+        }
+        if (upside !== null && upside !== undefined) {
+          const u = Number(upside);
+          if (u >= 50) score += 8;
+          else if (u >= 25) score += 5;
+          else if (u >= 10) score += 2;
+        }
+        if (p7 !== null && p7 !== undefined && Number(p7) >= 25) {
+          score -= 14;
+        }
+        entry.score = Math.max(35, Math.min(98, Math.round(score)));
+
+        // Bucket classification
+        if (isOverheated) {
+          const reasons = [];
+          if (p7 !== null && p7 !== undefined && Number(p7) >= 20) reasons.push(`최근 7일 ${fmtPct(p7)} 급등`);
+          if (priGap !== null && priGap !== undefined && Number(priGap) >= 12) {
+            reasons.push(`${priInvestor === "frgn" ? "외인" : "기관"} 20일 평단 대비 ${fmtPct(priGap)} 이격`);
+          }
+          entry.comment = `${reasons.join(" · ")}. 수급은 강하나 단기 차익실현 매물 출회 위험이 높아 신규 추격보다 눌림목 대기를 권장합니다.`;
+          cautionList.push(entry);
+        } else if (isDouble) {
+          const parts = [];
+          if (isBoth5d) {
+            parts.push(`기관 ${raw.consecutive_days}일·외국인 ${raw.frgn_buy_consecutive_days}일 동시 5일+ 연속 순매수`);
+          } else if (isFrgnDouble) {
+            parts.push(`외국인 ${raw.frgn_buy_consecutive_days}일(${fmtEok(frgnAmt)}) 주도 + 동기간 기관(${fmtEok(instAmt)}) 동반 매수`);
+          } else {
+            parts.push(`기관 ${raw.consecutive_days}일(${fmtEok(instAmt)}) 주도 + 동기간 외국인(${fmtEok(frgnAmt)}) 동반 매수`);
+          }
+          if (priGap !== null && priGap !== undefined && Number(priGap) <= 3.5) {
+            parts.push(`20일 평단가 부근(${fmtPct(priGap)})으로 진입 부담 낮음`);
+          }
+          if (upside !== null && upside !== undefined && Number(upside) >= 20) {
+            parts.push(`컨센서스 여력 ${fmtPct(upside)}`);
+          }
+          entry.comment = parts.join(". ") + ".";
+          coreList.push(entry);
+        } else if (
+          inFrgn
+          && frgnAmt >= 20
+          && (priGap === null || priGap === undefined || Number(priGap) <= 5.5)
+          && ((p7 !== null && p7 !== undefined && Number(p7) <= 3.0) || (priGap !== null && priGap !== undefined && Number(priGap) <= 1.5))
+        ) {
+          const parts = [`외국인 ${raw.frgn_buy_consecutive_days}일 연속 ${fmtEok(frgnAmt)} 매집 중`];
+          if (priGap !== null && priGap !== undefined && Number(priGap) <= 0) {
+            parts.push(`현재가가 외인 20일 평단가보다 낮아(${fmtPct(priGap)}) 가격 메리트 우수`);
+          } else if (priGap !== null && priGap !== undefined) {
+            parts.push(`외인 20일 평단가 부근(${fmtPct(priGap)})`);
+          }
+          if (instAmt < -500) {
+            parts.push(`단, 동기간 기관 대량 매도(${fmtEok(instAmt)}) 지속 → 기관 매도 둔화 확인 후 분할 진입 권장`);
+          } else if (instAmt < 0) {
+            parts.push(`기관 매도(${fmtEok(instAmt)}) 물량을 외국인이 흡수 중 → 분할 매수 후 기관 순매수 전환 시 비중 확대 유리`);
+          }
+          entry.comment = parts.join(". ") + ".";
+          swingList.push(entry);
+        } else if (
+          inInst
+          && instAmt >= 50
+          && (priGap === null || priGap === undefined || Number(priGap) <= 8.5)
+        ) {
+          const parts = [`기관 ${raw.consecutive_days}일 연속 ${fmtEok(instAmt)} 집중 유입`];
+          if (priGap !== null && priGap !== undefined && Number(priGap) <= 2.0) {
+            parts.push(`기관 20일 평단가 부근(${fmtPct(priGap)})으로 추격 부담 제한적`);
+          }
+          if (frgnAmt < -300) {
+            parts.push(`외국인 매도(${fmtEok(frgnAmt)})와 대치 중이므로 외인 매도 약화 확인 병행 권장`);
+          } else if (upside !== null && upside !== undefined && Number(upside) >= 25) {
+            parts.push(`목표주가 여력 ${fmtPct(upside)}`);
+          }
+          entry.comment = parts.join(". ") + ".";
+          trendList.push(entry);
+        }
+      });
+
+      const sortByConviction = (a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return (b.priAmt || 0) - (a.priAmt || 0);
+      };
+      coreList.sort(sortByConviction);
+      swingList.sort(sortByConviction);
+      trendList.sort(sortByConviction);
+      cautionList.sort((a, b) => (Number(b.price_change_7d_pct || 0) - Number(a.price_change_7d_pct || 0)));
+
+      const sectorList = sectorOrder.map((secName) => {
+        const s = sectorStats[secName];
+        return {
+          sector: secName,
+          instCnt: s.instCodes.size,
+          instDb: s.instDoubleCodes.size,
+          instAmt: Math.round(s.instAmt * 10) / 10,
+          frgnCnt: s.frgnCodes.size,
+          frgnDb: s.frgnDoubleCodes.size,
+          frgnAmt: Math.round(s.frgnAmt * 10) / 10,
+        };
+      });
+
+      return {
+        sectorList,
+        coreList,
+        swingList,
+        trendList,
+        cautionList,
+        both5dList,
+      };
+    }
+
+    function renderHeroAndMatrix(model) {
+      const { sectorList, coreList, swingList, both5dList } = model;
+      const topInstSec = [...sectorList].sort((a, b) => b.instAmt - a.instAmt)[0];
+      const topFrgnSec = [...sectorList].sort((a, b) => b.frgnAmt - a.frgnAmt)[0];
+      const topBothSec = [...sectorList].sort((a, b) => {
+        const scoreA = (a.instDb + a.frgnDb) * 1000 + Math.min(a.instAmt, a.frgnAmt);
+        const scoreB = (b.instDb + b.frgnDb) * 1000 + Math.min(b.instAmt, b.frgnAmt);
+        return scoreB - scoreA;
+      })[0];
+
+      const marketLabel = selectedMarket === "ALL" ? "코스닥 + 코스피 통합" : (selectedMarket === "KOSDAQ" ? "코스닥 (KOSDAQ)" : "코스피 (KOSPI)");
+      document.getElementById("regimeCaption").textContent = `${marketLabel} 기준 · 5거래일+ 연속 수급 자동 진단`;
+
+      document.getElementById("regimeCards").innerHTML = `
+        <div class="regime-card inst">
+          <div class="regime-label">🏛️ 기관 최우선 주도 섹터</div>
+          <div class="regime-main">${topInstSec && topInstSec.instAmt > 0 ? topInstSec.sector : "-"}</div>
+          <div class="regime-sub">${topInstSec && topInstSec.instAmt > 0 ? `${topInstSec.instCnt}종목 · 누적 ${fmtEok(topInstSec.instAmt)}` : "5일+ 매집 없음"}</div>
+        </div>
+        <div class="regime-card frgn">
+          <div class="regime-label">🌐 외국인 최우선 매집 섹터</div>
+          <div class="regime-main">${topFrgnSec && topFrgnSec.frgnAmt > 0 ? topFrgnSec.sector : "-"}</div>
+          <div class="regime-sub">${topFrgnSec && topFrgnSec.frgnAmt > 0 ? `${topFrgnSec.frgnCnt}종목 · 누적 ${fmtEok(topFrgnSec.frgnAmt)}` : "5일+ 매집 없음"}</div>
+        </div>
+        <div class="regime-card both">
+          <div class="regime-label">🔥 양 주체 공통 강세 섹터</div>
+          <div class="regime-main">${topBothSec && (topBothSec.instDb + topBothSec.frgnDb) > 0 ? topBothSec.sector : "-"}</div>
+          <div class="regime-sub">${topBothSec && (topBothSec.instDb + topBothSec.frgnDb) > 0 ? `쌍끌이 총 ${topBothSec.instDb + topBothSec.frgnDb}건 · 동시 5일+ ${both5dList.length}종목` : `동시 5일+ ${both5dList.length}종목`}</div>
+        </div>
+      `;
+
+      const topCoreNames = coreList.slice(0, 3).map((x) => x.name).join("·") || "해당 없음";
+      const topSwingNames = swingList.slice(0, 3).map((x) => x.name).join("·") || "해당 없음";
+      const bothNames = both5dList.map((x) => x.name).join(", ");
+
+      document.getElementById("diagnosisSummary").innerHTML = `
+        <strong>📌 오늘의 핵심 전략 방향:</strong><br>
+        • <strong>기관</strong>은 <strong>${topInstSec?.sector || "-"}</strong>(${fmtEok(topInstSec?.instAmt || 0)}) 중심의 추세 주도, <strong>외국인</strong>은 <strong>${topFrgnSec?.sector || "-"}</strong>(${fmtEok(topFrgnSec?.frgnAmt || 0)}) 중심의 매집 흐름이 뚜렷합니다.<br>
+        • 추격 매수 부담을 줄이기 위해 <strong>① 쌍끌이 코어(${topCoreNames})</strong>와 <strong>② 외국인 조정 매집 스윙(${topSwingNames})</strong>을 조합한 <strong>바벨(Barbell) 전략</strong>을 권장합니다.
+        ${both5dList.length ? `<br>• ✨ <strong>기관·외국인 동시 5거래일+ 연속 매수 종목</strong>: <strong>${bothNames}</strong>` : ""}
+      `;
+
+      // Portfolio Allocation Panel
+      const prof = ALLOC_PROFILES[selectedStyle] || ALLOC_PROFILES.balanced;
+      document.getElementById("allocTitle").textContent = prof.title;
+      document.getElementById("allocBody").innerHTML = `
+        <div class="alloc-bar">
+          ${prof.items.map((it) => `<div class="alloc-seg ${it.cls}" style="width:${it.pct}%;" title="${it.name} ${it.pct}%"></div>`).join("")}
+        </div>
+        <div class="alloc-list">
+          ${prof.items.map((it) => `
+            <div class="alloc-item">
+              <div>
+                <div style="font-weight:700;color:#f1f5f9;"><span class="alloc-dot" style="background:${it.color};"></span>${it.name}</div>
+                <div style="font-size:11.5px;color:#94a3b8;margin-top:2px;">${it.desc}</div>
+              </div>
+              <div class="alloc-pct">${it.pct}%</div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+
+      // Sector Comparison Matrix
+      const maxInst = Math.max(...sectorList.map((s) => s.instAmt), 1);
+      const maxFrgn = Math.max(...sectorList.map((s) => s.frgnAmt), 1);
+      document.getElementById("sectorMatrixBody").innerHTML = sectorList.map((s) => {
+        const iPct = s.instAmt > 0 ? Math.max(4, (s.instAmt / maxInst) * 100) : 0;
+        const fPct = s.frgnAmt > 0 ? Math.max(4, (s.frgnAmt / maxFrgn) * 100) : 0;
+        let sigHtml = `<span class="signal-tag sig-quiet">관망/소강</span>`;
+        if (s.instDb + s.frgnDb >= 2 || (s.instAmt >= 300 && s.frgnAmt >= 300)) {
+          sigHtml = `<span class="signal-tag sig-both">🔥 양 주체 공통 강세</span>`;
+        } else if (s.frgnAmt > s.instAmt * 1.4 && s.frgnAmt >= 200) {
+          sigHtml = `<span class="signal-tag sig-frgn">🌐 외국인 집중 매집</span>`;
+        } else if (s.instAmt > s.frgnAmt * 1.4 && s.instAmt >= 300) {
+          sigHtml = `<span class="signal-tag sig-inst">🏛️ 기관 추세 주도</span>`;
+        } else if (s.instCnt > 0 || s.frgnCnt > 0) {
+          sigHtml = `<span class="signal-tag sig-inst">부분 매수 유입</span>`;
+        }
+        return `
+          <tr>
+            <td class="td-left" style="font-weight:800;color:#ffffff;">${s.sector}</td>
+            <td class="td-right">${s.instCnt}종목 ${s.instDb > 0 ? `<span class="up" style="font-weight:700;">(🔥${s.instDb})</span>` : ""}</td>
+            <td class="td-left">
+              <div class="flow-meter">
+                <div class="meter-track"><div class="meter-fill-inst" style="width:${iPct.toFixed(1)}%;"></div></div>
+                <span style="min-width:68px;text-align:right;font-weight:700;" class="${s.instAmt > 0 ? "up" : "flat"}">${s.instAmt > 0 ? fmtEok(s.instAmt) : "-"}</span>
+              </div>
+            </td>
+            <td class="td-right">${s.frgnCnt}종목 ${s.frgnDb > 0 ? `<span class="up" style="font-weight:700;">(🔥${s.frgnDb})</span>` : ""}</td>
+            <td class="td-left">
+              <div class="flow-meter">
+                <div class="meter-track"><div class="meter-fill-frgn" style="width:${fPct.toFixed(1)}%;"></div></div>
+                <span style="min-width:68px;text-align:right;font-weight:700;" class="${s.frgnAmt > 0 ? "up" : "flat"}">${s.frgnAmt > 0 ? fmtEok(s.frgnAmt) : "-"}</span>
+              </div>
+            </td>
+            <td class="td-center">${sigHtml}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderStockCard(item, isCaution = false) {
+      const naverUrl = `https://finance.naver.com/item/main.naver?code=${item.code}`;
+      const mktName = item.market === "KOSPI" ? "코스피" : "코스닥";
+      const mktCls = item.market === "KOSPI" ? "mkt-kospi" : "";
+
+      const instDaysVal = item.inInst ? item.consecutive_days : (item.inst_consecutive_days ?? item.consecutive_days ?? 0);
+      const frgnDaysVal = item.inFrgn ? item.frgn_buy_consecutive_days : (item.frgn_consecutive_days ?? 0);
+      const instDayTxt = instDaysVal > 0 ? `+${instDaysVal}일 연속` : (instDaysVal < 0 ? `${Math.abs(instDaysVal)}일 매도` : "보합");
+      const frgnDayTxt = frgnDaysVal > 0 ? `+${frgnDaysVal}일 연속` : (frgnDaysVal < 0 ? `${Math.abs(frgnDaysVal)}일 매도` : "보합");
+
+      const badges = [
+        `<span class="mini-tag ${mktCls}">${mktName}</span>`,
+        ...item.sectors.map((s) => `<span class="mini-tag">${s}</span>`),
+      ];
+      if (item.isBoth5d) badges.push(`<span class="mini-tag gold">✨ 동시 5일+ 연속</span>`);
+      else if (item.isDouble) badges.push(`<span class="mini-tag hot">🔥 쌍끌이</span>`);
+      if (isCaution) badges.push(`<span class="mini-tag warn">⚠️ 단기 과열</span>`);
+
+      const targetTxt = item.target_price
+        ? `목표 ${fmtPrice(item.target_price)} (${fmtPct(item.upside_pct)})`
+        : "목표가 컨센서스 없음";
+
+      return `
+        <article class="rec-card ${isCaution ? "is-caution" : ""}">
+          <div class="rec-top">
+            <div style="min-width:0;">
+              <div>
+                <a class="rec-name-link" href="${naverUrl}" target="_blank" rel="noopener noreferrer">${item.name}</a>
+                <span class="rec-code">${item.code}</span>
+              </div>
+              <div class="rec-tags">${badges.join("")}</div>
+            </div>
+            <div class="score-pill ${isCaution ? "warn-pill" : ""}" title="수급 강도·평단 괴리·목표가 여력·과열도 종합 점수">
+              <span class="score-num">${isCaution ? "주의" : item.score}</span>
+              <span class="score-lbl">${isCaution ? "과열경계" : "수급점수"}</span>
+            </div>
+          </div>
+
+          <div class="price-row">
+            <div>
+              <div class="price-main">
+                ${fmtPrice(item.current_price)}
+                <span class="${flowCls(item.change_pct)}" style="font-size:12px;margin-left:4px;">${fmtPct(item.change_pct, 2)}</span>
+              </div>
+              <div class="price-meta">시총 ${fmtEok(item.market_cap_eok, false)} · <span class="${flowCls(item.upside_pct)}">${targetTxt}</span></div>
+            </div>
+            <div class="sparkline-wrap">
+              ${renderSparklineSvg(item.daily_trend, item.code)}
+              <span class="${flowCls(item.price_change_7d_pct)}" style="font-size:11px;font-weight:800;">7일 ${fmtPct(item.price_change_7d_pct)}</span>
+            </div>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <div class="metric-lbl">🏛️ 기관 (${instDayTxt})</div>
+              <div class="metric-val ${flowCls(item.instAmtDisplay)}">${fmtEok(item.instAmtDisplay)}</div>
+              <div class="metric-sub">20일 평단 ${fmtPrice(item.inst_avg_price_20d)} <span class="${flowCls(item.inst_avg_gap_pct)}">(${fmtPct(item.inst_avg_gap_pct)})</span></div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-lbl">🌐 외국인 (${frgnDayTxt})</div>
+              <div class="metric-val ${flowCls(item.frgnAmtDisplay)}">${fmtEok(item.frgnAmtDisplay)}</div>
+              <div class="metric-sub">20일 평단 ${fmtPrice(item.frgn_avg_price_20d)} <span class="${flowCls(item.frgn_avg_gap_pct)}">(${fmtPct(item.frgn_avg_gap_pct)})</span></div>
+            </div>
+          </div>
+
+          <div class="rec-comment">${item.comment}</div>
+        </article>
+      `;
+    }
+
+    function renderSectionCards(containerId, countId, list, emptyMsg, isCaution = false) {
+      document.getElementById(countId).textContent = `${list.length}종목`;
+      const el = document.getElementById(containerId);
+      if (!list.length) {
+        el.innerHTML = `<div class="empty-box">${emptyMsg}</div>`;
+        return;
+      }
+      el.innerHTML = list.map((item) => renderStockCard(item, isCaution)).join("");
+    }
+
+    function renderAll() {
+      if (!appData) return;
+      const model = buildAnalysisModel();
+      renderHeroAndMatrix(model);
+      renderSectionCards("coreCards", "coreCount", model.coreList, "선택된 시장에서 과열되지 않은 🔥쌍끌이 코어 종목이 없습니다.");
+      renderSectionCards("swingCards", "swingCount", model.swingList, "선택된 시장에서 외국인 연속 매집 눌림목 조건을 충족하는 종목이 없습니다.");
+      renderSectionCards("trendCards", "trendCount", model.trendList, "선택된 시장에서 기관 대량 유입 평단가 부근 선별 종목이 없습니다.");
+      renderSectionCards("cautionCards", "cautionCount", model.cautionList, "현재 단기 과열 경계 구간에 해당하는 종목이 없습니다.", true);
+    }
+
+    function initPage(data) {
+      appData = data;
+      document.getElementById("metaTradeDate").textContent = data.latest_trade_date || "-";
+      document.getElementById("metaUpdatedAt").textContent = (data.updated_at || "-") + " KST";
+
+      document.querySelectorAll("#marketFilterGroup .filter-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedMarket = btn.dataset.market;
+          document.querySelectorAll("#marketFilterGroup .filter-btn").forEach((b) => b.classList.toggle("active", b === btn));
+          renderAll();
+        });
+      });
+
+      document.querySelectorAll("#styleFilterGroup .filter-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedStyle = btn.dataset.style;
+          document.querySelectorAll("#styleFilterGroup .filter-btn").forEach((b) => b.classList.toggle("style-active", b === btn));
+          renderAll();
+        });
+      });
+
+      renderAll();
+    }
+
+    async function loadData() {
+      if (window.location.protocol.startsWith("http")) {
+        try {
+          const resp = await fetch(`./data.json?t=${Date.now()}`, { cache: "no-store" });
+          if (resp.ok) {
+            initPage(await resp.json());
+            return;
+          }
+        } catch (err) {
+          console.warn("data.json fetch 실패, data.js 폴백 사용:", err);
+        }
+      }
+      if (window.KOSDAQ_TRACKER_DATA) {
+        initPage(window.KOSDAQ_TRACKER_DATA);
+        return;
+      }
+      document.getElementById("diagnosisSummary").textContent = "데이터 파일(data.json / data.js)을 불러오지 못했습니다.";
+    }
+
+    loadData();
+  </script>
+</body>
+</html>

@@ -2838,7 +2838,8 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
         <a href="{dashboard_url}" style="color:#1d4ed8;font-weight:700;word-break:break-all;">{dashboard_url}</a>
         <div style="margin-top:8px;">
           <a href="{dashboard_url}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:700;font-size:12px;padding:8px 14px;border-radius:6px;margin-right:8px;">🏛️ 기관 기준 대시보드 →</a>
-          <a href="{dashboard_url}#foreign" style="display:inline-block;background:#6d28d9;color:#ffffff;text-decoration:none;font-weight:700;font-size:12px;padding:8px 14px;border-radius:6px;">🌐 외국인 기준 대시보드 →</a>
+          <a href="{dashboard_url}#foreign" style="display:inline-block;background:#6d28d9;color:#ffffff;text-decoration:none;font-weight:700;font-size:12px;padding:8px 14px;border-radius:6px;margin-right:8px;">🌐 외국인 기준 대시보드 →</a>
+          <a href="{dashboard_url}recommend.html" style="display:inline-block;background:#059669;color:#ffffff;text-decoration:none;font-weight:700;font-size:12px;padding:8px 14px;border-radius:6px;">🧭 오늘의 추천 전략 →</a>
         </div>
       </div>
 
@@ -2917,6 +2918,7 @@ def send_gmail_report(payload: dict[str, Any]) -> None:
         f"코스닥 {kq_f_cnt}종목(🔥{kq_f_db}) · 코스피 {ks_f_cnt}종목(🔥{ks_f_db})\n"
         f"기관 기준 대시보드: {dashboard_url}\n"
         f"외국인 기준 대시보드: {dashboard_url}#foreign\n"
+        f"오늘의 추천 전략 페이지: {dashboard_url}recommend.html\n"
         f"업데이트: {payload['updated_at']} KST\n"
     )
     html_body = build_email_html(payload, dashboard_url)

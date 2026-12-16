@@ -121,6 +121,28 @@
       color: #fb7185;
     }
 
+    .recommend-nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      text-decoration: none;
+      color: #ffffff;
+      background: linear-gradient(135deg, #059669, #10b981);
+      border: 1px solid #34d399;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.34);
+      transition: transform 0.16s ease, filter 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .recommend-nav-btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+    }
+
     /* KPI Summary Grid */
     .kpi-grid {
       display: grid;
@@ -1304,6 +1326,7 @@
         <div class="subtitle" id="headerSubtitle">[시총 2,000억 원 이상 · 기관 5거래일 연속 순매수 · 기관 순매수 금액순 (동률 시 시총순) TOP 10] · 반도체 · 반도체 기판 · 로봇 · K-뷰티 · K-엔터 · 조선 · 바이오</div>
       </div>
       <div class="meta-box">
+        <a class="recommend-nav-btn" href="recommend.html">🧭 오늘의 추천 전략 →</a>
         <div class="meta-pill double-pill"><span id="metaDoubleLabel">🔥 쌍끌이</span><strong id="metaDoubleBuy">-</strong></div>
         <div class="meta-pill">기준 거래일<strong id="metaTradeDate">-</strong></div>
         <div class="meta-pill">마지막 업데이트<strong id="metaUpdatedAt">-</strong></div>
