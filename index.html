@@ -30,6 +30,25 @@
       color: var(--text);
       min-height: 100vh;
       line-height: 1.5;
+      transition: background 0.25s ease;
+    }
+
+    body.mode-foreign {
+      background: radial-gradient(circle at top right, #2e1065 0%, var(--bg) 44%);
+    }
+
+    body.mode-foreign .brand-kicker {
+      color: #c4b5fd;
+    }
+
+    body.mode-foreign .tab-btn.active {
+      background: #7c3aed;
+      box-shadow: 0 4px 14px rgba(124, 58, 237, 0.38);
+    }
+
+    body.mode-foreign .kpi-card.active-kpi {
+      border-color: #8b5cf6;
+      box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.4);
     }
 
     .container {
@@ -928,6 +947,78 @@
       font-size: 14px;
     }
 
+    /* Top Investor Basis Switcher (기관 기준 | 외국인 기준) */
+    .investor-switcher-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 12px;
+      padding: 10px;
+      background: linear-gradient(180deg, rgba(17, 24, 39, 0.96), rgba(15, 23, 42, 0.96));
+      border: 1px solid #334155;
+      border-radius: 16px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    .investor-tabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .investor-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.85);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      padding: 12px 22px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.18s ease;
+    }
+
+    .investor-btn:hover {
+      color: var(--text);
+      border-color: #475569;
+      transform: translateY(-1px);
+    }
+
+    .investor-btn.active-inst {
+      background: linear-gradient(135deg, #1e40af, #2563eb);
+      border-color: #60a5fa;
+      color: #ffffff;
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.42);
+    }
+
+    .investor-btn.active-frgn {
+      background: linear-gradient(135deg, #6d28d9, #7c3aed);
+      border-color: #c4b5fd;
+      color: #ffffff;
+      box-shadow: 0 6px 20px rgba(124, 58, 237, 0.45);
+    }
+
+    .investor-meta-note {
+      font-size: 12.5px;
+      color: var(--muted);
+      padding: 0 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .investor-meta-note strong {
+      color: var(--text);
+    }
+
     /* Top Market Switcher (KOSDAQ | KOSPI) */
     .market-switcher-bar {
       display: flex;
@@ -1124,6 +1215,22 @@
       background: linear-gradient(90deg, #0d9488, #38bdf8);
     }
 
+    .hbar-fill.frgn-top3-kosdaq {
+      background: linear-gradient(90deg, #9333ea, #e879f9);
+    }
+
+    .hbar-fill.frgn-std-kosdaq {
+      background: linear-gradient(90deg, #6d28d9, #a78bfa);
+    }
+
+    .hbar-fill.frgn-top3-kospi {
+      background: linear-gradient(90deg, #c2410c, #fb923c);
+    }
+
+    .hbar-fill.frgn-std-kospi {
+      background: linear-gradient(90deg, #ea580c, #fbbf24);
+    }
+
     .hbar-in-val {
       font-size: 11px;
       font-weight: 800;
@@ -1192,9 +1299,9 @@
   <div class="container">
     <header>
       <div>
-        <div class="brand-kicker">KOSDAQ &amp; KOSPI Full-Market Scan · Institutional Flow TOP 10 Dashboard</div>
+        <div class="brand-kicker">KOSDAQ &amp; KOSPI Full-Market Scan · Institutional &amp; Foreign Flow TOP 10 Dashboard</div>
         <h1>코스닥 · 코스피 7대 섹터 기관·외국인 수급 트래커</h1>
-        <div class="subtitle">[시총 2,000억 원 이상 · 기관 5거래일 연속 순매수 · 기관 순매수 금액순 (동률 시 시총순) TOP 10] · 반도체 · 반도체 기판 · 로봇 · K-뷰티 · K-엔터 · 조선 · 바이오</div>
+        <div class="subtitle" id="headerSubtitle">[시총 2,000억 원 이상 · 기관 5거래일 연속 순매수 · 기관 순매수 금액순 (동률 시 시총순) TOP 10] · 반도체 · 반도체 기판 · 로봇 · K-뷰티 · K-엔터 · 조선 · 바이오</div>
       </div>
       <div class="meta-box">
         <div class="meta-pill double-pill"><span id="metaDoubleLabel">🔥 쌍끌이</span><strong id="metaDoubleBuy">-</strong></div>
@@ -1202,6 +1309,11 @@
         <div class="meta-pill">마지막 업데이트<strong id="metaUpdatedAt">-</strong></div>
       </div>
     </header>
+
+    <nav class="investor-switcher-bar" aria-label="수급 주체 선택">
+      <div class="investor-tabs" id="investorTabs" role="tablist"></div>
+      <div class="investor-meta-note" id="investorMetaNote">수급 기준 로딩 중...</div>
+    </nav>
 
     <nav class="market-switcher-bar" aria-label="시장 선택">
       <div class="market-tabs" id="marketTabs" role="tablist"></div>
@@ -1229,7 +1341,7 @@
       </div>
       <div class="table-wrap">
         <table class="main-table">
-          <thead>
+          <thead id="tableHead">
             <tr>
               <th class="th-center" style="width:62px;">순위</th>
               <th class="th-left">종목명(코드)</th>
@@ -1277,9 +1389,9 @@
       <div id="footerSource">데이터 출처: -</div>
       <div>
         <span class="up" style="font-weight:700;">■ 순매수</span> / <span class="down" style="font-weight:700;">■ 순매도</span>
-        &nbsp;|&nbsp; 기준 = 시총 2,000억 원 이상 · 기관 5거래일 연속 순매수 · 기관 순매수 금액순 (동률 시 시총순) TOP 10
-        &nbsp;|&nbsp; 기관 보유 = 최근 250거래일 누적 기준 추정 잔고(현재가 평가)
-        &nbsp;|&nbsp; 평일 15:28 KST 자동 갱신
+        &nbsp;|&nbsp; <span id="footerRuleNote">기준 = 시총 2,000억 원 이상 · 기관 5거래일 연속 순매수 · 기관 순매수 금액순 (동률 시 시총순) TOP 10</span>
+        &nbsp;|&nbsp; 기관 보유 = 최근 250거래일 누적 추정 · 외국인 보유 = 지분율 평가금액
+        &nbsp;|&nbsp; 화~토 04:17 KST 자동 갱신
         &nbsp;|&nbsp; 고정 대시보드:
         <a href="https://cotton-ops.github.io/kosdaq-tracker/" style="color:#60a5fa;text-decoration:none;font-weight:600;">https://cotton-ops.github.io/kosdaq-tracker/</a>
       </div>
@@ -1290,12 +1402,35 @@
   <script src="data.js"></script>
   <script>
     let appData = null;
+    let activeInvestor = "inst";      // "inst" (기관 기준) | "frgn" (외국인 기준)
     let activeMarket = "KOSDAQ";      // "KOSDAQ" | "KOSPI"
     let activeSector = null;
     let doubleOnly = false;
-    let sortKey = "inst_amt";         // 기본 정렬: 1차 기관 누적 순매수 금액순, 2차(동률 시) 시총순
+    let sortKey = "inst_amt";         // 기본 정렬: 1차 주체 누적 순매수 금액순, 2차(동률 시) 시총순
     let sortDir = "desc";             // 내림차순
     const expandedCodes = new Set();
+
+    function isForeignMode() {
+      return activeInvestor === "frgn";
+    }
+
+    function getDefaultSortKey() {
+      return isForeignMode() ? "frgn_amt" : "inst_amt";
+    }
+
+    function getInvestorName() {
+      return isForeignMode() ? "외국인" : "기관";
+    }
+
+    function detectInitialInvestor() {
+      const hash = (window.location.hash || "").toLowerCase();
+      const params = new URLSearchParams(window.location.search);
+      const qInv = (params.get("investor") || "").toLowerCase();
+      if (hash.includes("foreign") || hash.includes("frgn") || qInv === "foreign" || qInv === "frgn") {
+        return "frgn";
+      }
+      return "inst";
+    }
 
     function getMarketsMap() {
       if (appData && appData.markets) {
@@ -1347,15 +1482,26 @@
     }
 
     function getSortValue(row, key, isFallback) {
+      const frgnMode = isForeignMode();
       switch (key) {
         case "inst_amt":
+          if (frgnMode) {
+            return row.inst_during_frgn_streak_net_buy_eok ?? row.streak_net_buy_eok ?? null;
+          }
           return isFallback ? (row.recent_5d_net_buy_eok ?? null) : (row.streak_net_buy_eok ?? null);
         case "frgn_amt":
+          if (frgnMode) {
+            return row.frgn_own_streak_net_buy_eok ?? row.frgn_streak_net_buy_eok ?? null;
+          }
           return isFallback ? (row.frgn_recent_5d_net_buy_eok ?? null) : (row.frgn_streak_net_buy_eok ?? null);
         case "consecutive_days":
-          return row.consecutive_days ?? null;
+          return frgnMode
+            ? (row.inst_consecutive_days ?? row.consecutive_days ?? null)
+            : (row.consecutive_days ?? null);
         case "frgn_consecutive_days":
-          return row.frgn_consecutive_days ?? null;
+          return frgnMode
+            ? (row.frgn_buy_consecutive_days ?? row.frgn_consecutive_days ?? null)
+            : (row.frgn_consecutive_days ?? null);
         case "upside_pct":
           return row.upside_pct ?? null;
         case "current_price":
@@ -1371,6 +1517,43 @@
         default:
           return null;
       }
+    }
+
+    function renderTableHead() {
+      const thead = document.getElementById("tableHead");
+      if (!thead) return;
+      const frgnMode = isForeignMode();
+      const holdDays = appData?.inst_holding_days || 250;
+      const instColsHtml = `
+        <th class="th-center sortable" data-sort="consecutive_days">기관 연속<span class="sort-icon">↕</span></th>
+        <th class="th-right sortable" data-sort="inst_amt"><span id="colInstCum">기관 누적 (연속기간)</span><span class="sort-icon">↕</span></th>
+        <th class="th-right sortable" data-sort="inst_holding_eok" title="KRX는 기관 전체 보유잔고를 비공개하므로 최근 ${holdDays}거래일 누적 기준 기관 순매수 추정 잔고(현재가 평가) 및 시총 대비 비율을 표시합니다. 하단은 최근 20거래일 순매수 추정 평단가 및 평단가 대비 수익률((현재가−평단가)÷평단가×100)입니다.">
+          기관 보유<span class="info-tip">i</span><span class="sort-icon">↕</span>
+          <span class="th-sub">${holdDays}일추정·20일평단</span>
+        </th>
+      `;
+      const frgnColsHtml = `
+        <th class="th-center sortable" data-sort="frgn_consecutive_days">외국인 연속<span class="sort-icon">↕</span></th>
+        <th class="th-right sortable" data-sort="frgn_amt"><span id="colFrgnCum">외국인 누적 (연속기간)</span><span class="sort-icon">↕</span></th>
+        <th class="th-right sortable" data-sort="frgn_holding_eok" title="최신 거래일 외국인 보유수량 × 현재가 평가금액(억 원) 및 외국인 지분율(%)입니다. 하단은 최근 20거래일 순매수 추정 평단가 및 평단가 대비 수익률((현재가−평단가)÷평단가×100)입니다.">
+          외국인 보유<span class="info-tip">i</span><span class="sort-icon">↕</span>
+          <span class="th-sub">금액·비율·20일평단</span>
+        </th>
+      `;
+      const trendLabel = frgnMode ? "최근 7일 추세(외국인)" : "최근 7일 추세(기관)";
+
+      thead.innerHTML = `
+        <tr>
+          <th class="th-center" style="width:62px;">순위</th>
+          <th class="th-left">종목명(코드)</th>
+          <th class="th-right sortable" data-sort="current_price">현재가<span class="sort-icon">↕</span></th>
+          <th class="th-right sortable" data-sort="market_cap_eok">시총<span class="sort-icon">↕</span><span class="th-sub">2,000억+</span></th>
+          <th class="th-center sortable" data-sort="price_change_7d_pct">${trendLabel}<span class="sort-icon">↕</span></th>
+          <th class="th-right sortable" data-sort="upside_pct">목표주가<span class="sort-icon">↕</span><span class="th-sub">괴리율%</span></th>
+          ${frgnMode ? frgnColsHtml + instColsHtml : instColsHtml + frgnColsHtml}
+          <th class="th-center">수급 상태</th>
+        </tr>
+      `;
     }
 
     function updateSortHeaders() {
@@ -1581,6 +1764,7 @@
       if (!trend.length) {
         return `<span class="target-muted">데이터 없음</span>`;
       }
+      const frgnMode = isForeignMode();
       const pct = row.price_change_7d_pct;
       const pctSign = pct !== null && pct !== undefined && pct > 0 ? "+" : "";
       const pctCls = pct !== null && pct !== undefined ? flowColorClass(pct) : "flat";
@@ -1590,9 +1774,12 @@
         const instEok = Number(d.inst_net_buy_eok ?? 0);
         const frgnEok = Number(d.frgn_net_buy_eok ?? 0);
         const instVol = Number(d.inst_vol ?? 0);
+        const frgnVol = Number(d.frgn_vol ?? 0);
+        const priVol = frgnMode ? frgnVol : instVol;
+        const priEok = frgnMode ? frgnEok : instEok;
         let cls = "hm-zero";
-        if (instVol > 0 || (instVol === 0 && instEok > 0)) cls = "hm-buy";
-        else if (instVol < 0 || (instVol === 0 && instEok < 0)) cls = "hm-sell";
+        if (priVol > 0 || (priVol === 0 && priEok > 0)) cls = "hm-buy";
+        else if (priVol < 0 || (priVol === 0 && priEok < 0)) cls = "hm-sell";
 
         const nativeTitle = `${d.date} | 종가 ${fmtPrice(d.close_price)} (${fmtPctText(d.change_pct)}) | 기관 ${fmtEok(instEok)} | 외국인 ${fmtEok(frgnEok)}`;
         return `<span class="hm-block ${cls}"
@@ -1606,13 +1793,14 @@
         ></span>`;
       }).join("");
 
+      const hmLabel = frgnMode ? "최근 7거래일 외국인 수급 히트맵" : "최근 7거래일 기관 수급 히트맵";
       return `
         <div class="trend-cell">
           <div class="trend-top">
             ${renderSparklineSvg(trend, row.code)}
             <span class="trend-pct ${pctCls}" title="최근 7거래일 시작일 대비 종가 변동률">${pctLabel}</span>
           </div>
-          <div class="heatmap-bar" aria-label="최근 7거래일 기관 수급 히트맵">
+          <div class="heatmap-bar" aria-label="${hmLabel}">
             ${blocksHtml}
           </div>
         </div>
@@ -1810,12 +1998,14 @@
         }
       });
 
-      // 기관 보유금액 TOP 10 가로 막대 차트 호버 리치 툴팁
+      // 기관/외국인 보유금액 TOP 10 가로 막대 차트 호버 리치 툴팁
       const chartBody = document.getElementById("holdingChartBody");
       if (chartBody) {
         chartBody.addEventListener("mouseover", (e) => {
           const rowEl = e.target.closest(".hbar-row");
           if (!rowEl) return;
+          const invMode = rowEl.dataset.investor === "frgn";
+          const holdDays = appData?.inst_holding_days || 250;
           const name = rowEl.dataset.name || "";
           const code = rowEl.dataset.code || "";
           const rank = rowEl.dataset.rank || "";
@@ -1826,11 +2016,16 @@
           const ratio = rowEl.dataset.ratio !== "" ? Number(rowEl.dataset.ratio) : null;
           const avg = rowEl.dataset.avg !== "" ? Number(rowEl.dataset.avg) : null;
           const gap = rowEl.dataset.gap !== "" ? Number(rowEl.dataset.gap) : null;
-          const frgn = rowEl.dataset.frgn !== "" ? Number(rowEl.dataset.frgn) : null;
+          const oppRatio = rowEl.dataset.oppRatio !== "" ? Number(rowEl.dataset.oppRatio) : null;
 
           const gapCls = gap !== null ? flowColorClass(gap) : "flat";
           const gapStr = gap !== null ? `${gap > 0 ? "+" : ""}${gap.toFixed(1)}%` : "-";
           const chgCls = chg !== null ? flowColorClass(chg) : "flat";
+          const holdLabel = invMode ? "외국인 보유(평가금액)" : `기관 보유(${holdDays}일 추정)`;
+          const oppLabel = invMode ? `기관 보유비율(${holdDays}일 추정)` : "외국인 보유비율";
+          const oppValStr = oppRatio !== null
+            ? `${invMode && oppRatio > 0 ? "+" : ""}${oppRatio.toFixed(2)}%`
+            : "-";
 
           tooltip.innerHTML = `
             <div class="tt-head">
@@ -1846,7 +2041,7 @@
               <span class="tt-val">${mcap !== null ? Math.round(mcap).toLocaleString("ko-KR") + "억 원" : "-"}</span>
             </div>
             <div class="tt-row">
-              <span class="tt-label">기관 보유(250일 추정)</span>
+              <span class="tt-label">${holdLabel}</span>
               <span class="tt-val up">${hold !== null ? hold.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "억 원" : "-"} ${ratio !== null ? "(" + ratio.toFixed(2) + "%)" : ""}</span>
             </div>
             <div class="tt-row">
@@ -1854,8 +2049,8 @@
               <span class="tt-val">${avg !== null ? fmtPrice(avg) : "-"} <span class="${gapCls}">(${gapStr})</span></span>
             </div>
             <div class="tt-row">
-              <span class="tt-label">외국인 보유비율</span>
-              <span class="tt-val">${frgn !== null ? frgn.toFixed(2) + "%" : "-"}</span>
+              <span class="tt-label">${oppLabel}</span>
+              <span class="tt-val">${oppValStr}</span>
             </div>
           `;
           tooltip.classList.add("visible");
@@ -1898,19 +2093,77 @@
       });
     }
 
+    function renderInvestorSwitcher() {
+      const tabsEl = document.getElementById("investorTabs");
+      const noteEl = document.getElementById("investorMetaNote");
+      const frgnMode = isForeignMode();
+      const invName = getInvestorName();
+      const totalSum = appData?.summary || {};
+      const instCnt = totalSum.total_consecutive_5d ?? 0;
+      const instDb = totalSum.total_double_buy ?? 0;
+      const frgnCnt = totalSum.frgn_total_consecutive_5d ?? 0;
+      const frgnDb = totalSum.frgn_total_double_buy ?? 0;
+
+      document.body.classList.toggle("mode-foreign", frgnMode);
+
+      const subtitleEl = document.getElementById("headerSubtitle");
+      if (subtitleEl) {
+        subtitleEl.textContent = `[시총 2,000억 원 이상 · ${invName} 5거래일 연속 순매수 · ${invName} 순매수 금액순 (동률 시 시총순) TOP 10] · 반도체 · 반도체 기판 · 로봇 · K-뷰티 · K-엔터 · 조선 · 바이오`;
+      }
+      const footerRuleEl = document.getElementById("footerRuleNote");
+      if (footerRuleEl) {
+        footerRuleEl.textContent = `기준 = 시총 2,000억 원 이상 · ${invName} 5거래일 연속 순매수 · ${invName} 순매수 금액순 (동률 시 시총순) TOP 10`;
+      }
+
+      tabsEl.innerHTML = `
+        <button class="investor-btn ${!frgnMode ? "active-inst" : ""}" type="button" role="tab" aria-selected="${!frgnMode}" data-investor="inst">
+          <span>🏛️ 기관 기준</span>
+          <span class="market-pill">TOP10 ${instCnt}</span>
+          ${instDb > 0 ? `<span class="market-pill hot">🔥 ${instDb}</span>` : ""}
+        </button>
+        <button class="investor-btn ${frgnMode ? "active-frgn" : ""}" type="button" role="tab" aria-selected="${frgnMode}" data-investor="frgn">
+          <span>🌐 외국인 기준</span>
+          <span class="market-pill">TOP10 ${frgnCnt}</span>
+          ${frgnDb > 0 ? `<span class="market-pill hot">🔥 ${frgnDb}</span>` : ""}
+        </button>
+      `;
+
+      tabsEl.querySelectorAll(".investor-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectInvestor(btn.dataset.investor);
+        });
+      });
+
+      const passedAll = frgnMode
+        ? (totalSum.frgn_total_passed_5d_all ?? frgnCnt)
+        : (totalSum.total_passed_5d_all ?? instCnt);
+      const topAll = frgnMode ? frgnCnt : instCnt;
+      const dbAll = frgnMode ? frgnDb : instDb;
+
+      noteEl.innerHTML = `
+        <span>현재 수급 주체: <strong>${frgnMode ? "🌐 외국인 기준" : "🏛️ 기관 기준"}</strong></span>
+        <span>·</span>
+        <span>전 시장 ${invName} 5일+ 연속 <strong>${fmtNum(passedAll)}종목</strong></span>
+        <span>·</span>
+        <span>7섹터 TOP10 <strong class="up">${topAll}종목</strong> (🔥 ${dbAll}종목)</span>
+      `;
+    }
+
     function renderMarketSwitcher() {
       const tabsEl = document.getElementById("marketTabs");
       const noteEl = document.getElementById("marketMetaNote");
       const marketsMap = getMarketsMap();
       const order = getMarketOrder();
+      const frgnMode = isForeignMode();
+      const invName = getInvestorName();
 
       tabsEl.innerHTML = order.map((mKey) => {
         const m = marketsMap[mKey];
         const isActive = mKey === activeMarket;
         const activeCls = isActive ? (mKey === "KOSPI" ? "active-kospi" : "active-kosdaq") : "";
         const mSum = m.summary || {};
-        const consecCnt = mSum.total_consecutive_5d ?? 0;
-        const doubleCnt = mSum.total_double_buy ?? 0;
+        const consecCnt = frgnMode ? (mSum.frgn_total_consecutive_5d ?? 0) : (mSum.total_consecutive_5d ?? 0);
+        const doubleCnt = frgnMode ? (mSum.frgn_total_double_buy ?? 0) : (mSum.total_double_buy ?? 0);
         return `
           <button class="market-btn ${activeCls}" type="button" role="tab" aria-selected="${isActive}" data-market="${mKey}">
             <span>${m.label || mKey}</span>
@@ -1929,17 +2182,22 @@
       const curM = getActiveMarketData();
       const curSum = curM.summary || {};
       const scannedCnt = curSum.total_scanned ?? curSum.total_tracked ?? 0;
-      const passedAllCnt = curSum.total_passed_5d_all ?? curSum.total_consecutive_5d ?? 0;
-      document.getElementById("metaDoubleLabel").textContent = `🔥 ${curM.name || curM.key} 쌍끌이`;
-      document.getElementById("metaDoubleBuy").textContent = `${curSum.total_double_buy ?? 0}종목`;
+      const passedAllCnt = frgnMode
+        ? (curSum.frgn_total_passed_5d_all ?? curSum.frgn_total_consecutive_5d ?? 0)
+        : (curSum.total_passed_5d_all ?? curSum.total_consecutive_5d ?? 0);
+      const topCnt = frgnMode ? (curSum.frgn_total_consecutive_5d ?? 0) : (curSum.total_consecutive_5d ?? 0);
+      const dbCnt = frgnMode ? (curSum.frgn_total_double_buy ?? 0) : (curSum.total_double_buy ?? 0);
+
+      document.getElementById("metaDoubleLabel").textContent = `🔥 ${curM.name || curM.key} ${invName} 쌍끌이`;
+      document.getElementById("metaDoubleBuy").textContent = `${dbCnt}종목`;
       noteEl.innerHTML = `
         <span>현재 시장: <strong>${curM.label || curM.key}</strong></span>
         <span>·</span>
-        <span>시총 2,000억+ <strong>${fmtNum(scannedCnt)}종목</strong> 스캔 (5일+ ${fmtNum(passedAllCnt)}종목)</span>
+        <span>시총 2,000억+ <strong>${fmtNum(scannedCnt)}종목</strong> 스캔 (${invName} 5일+ ${fmtNum(passedAllCnt)}종목)</span>
         <span>·</span>
-        <span>7섹터 TOP10 <strong class="up">${curSum.total_consecutive_5d ?? 0}종목</strong></span>
+        <span>7섹터 TOP10 <strong class="up">${topCnt}종목</strong></span>
         <span>·</span>
-        <span>평일 15:28 KST 자동 갱신</span>
+        <span>화~토 04:17 KST 자동 갱신</span>
       `;
     }
 
@@ -1947,17 +2205,26 @@
       const grid = document.getElementById("kpiGrid");
       const mData = getActiveMarketData();
       const order = mData.sector_order || Object.keys(mData.sectors || {});
+      const frgnMode = isForeignMode();
+      const invName = getInvestorName();
+
       grid.innerHTML = order.map((secName) => {
         const sec = mData.sectors[secName];
         const isSelected = secName === activeSector;
-        const cnt = sec.consecutive_count || 0;
-        const totalCnt = sec.consecutive_total_count || cnt;
-        const dbCnt = sec.double_buy_count || 0;
-        const topStock = (sec.consecutive_stocks || [])[0];
+        const cnt = frgnMode ? (sec.frgn_consecutive_count || 0) : (sec.consecutive_count || 0);
+        const totalCnt = frgnMode ? (sec.frgn_consecutive_total_count || cnt) : (sec.consecutive_total_count || cnt);
+        const dbCnt = frgnMode ? (sec.frgn_double_buy_count || 0) : (sec.double_buy_count || 0);
+        const stockList = frgnMode ? (sec.frgn_consecutive_stocks || []) : (sec.consecutive_stocks || []);
+        const topStock = stockList[0];
+        const topAmt = topStock
+          ? (frgnMode ? topStock.frgn_own_streak_net_buy_eok : topStock.streak_net_buy_eok)
+          : null;
         const subText = topStock
-          ? `1위: ${topStock.name} (${fmtEok(topStock.streak_net_buy_eok)})`
+          ? `1위: ${topStock.name} (${fmtEok(topAmt)})`
           : "시총 2천억+ · 5일+ 없음";
-        const rightMeta = totalCnt > cnt ? `전체 ${totalCnt}종목 중 TOP${cnt}` : `기관 순매수순 TOP${Math.min(10, Math.max(cnt, 1))}`;
+        const rightMeta = totalCnt > cnt
+          ? `전체 ${totalCnt}종목 중 TOP${cnt}`
+          : `${invName} 순매수순 TOP${Math.min(10, Math.max(cnt, 1))}`;
         return `
           <div class="kpi-card ${isSelected ? "active-kpi" : ""}" data-sector="${secName}">
             <div class="kpi-label">
@@ -1985,13 +2252,16 @@
       const tabsEl = document.getElementById("sectorTabs");
       const mData = getActiveMarketData();
       const order = mData.sector_order || Object.keys(mData.sectors || {});
+      const frgnMode = isForeignMode();
+
       tabsEl.innerHTML = order.map((secName) => {
         const sec = mData.sectors[secName];
         const isActive = secName === activeSector;
+        const cnt = frgnMode ? (sec.frgn_consecutive_count ?? 0) : (sec.consecutive_count ?? 0);
         return `
           <button class="tab-btn ${isActive ? "active" : ""}" type="button" role="tab" aria-selected="${isActive}" data-sector="${secName}">
             <span>${secName}</span>
-            <span class="tab-badge">${sec.consecutive_count}</span>
+            <span class="tab-badge">${cnt}</span>
           </button>
         `;
       }).join("");
@@ -2007,26 +2277,32 @@
       const mData = getActiveMarketData();
       const marketName = mData.name || mData.key;
       const sec = mData.sectors[activeSector];
+      const frgnMode = isForeignMode();
+      const invName = getInvestorName();
+      const defaultSortKey = getDefaultSortKey();
       const notice = document.getElementById("noticeBanner");
       const titleEl = document.getElementById("panelTitle");
       const captionEl = document.getElementById("panelCaption");
-      const colInstCum = document.getElementById("colInstCum");
-      const colFrgnCum = document.getElementById("colFrgnCum");
       const tbody = document.getElementById("tableBody");
 
+      renderTableHead();
+
       const maxRank = Number(sec.max_display_rank || appData?.max_display_rank || 10);
-      const consecList = (sec.consecutive_stocks || []).slice(0, maxRank);
-      const totalConsec = Number(sec.consecutive_total_count || consecList.length);
+      const rawList = frgnMode ? (sec.frgn_consecutive_stocks || []) : (sec.consecutive_stocks || []);
+      const consecList = rawList.slice(0, maxRank);
+      const totalConsec = Number(
+        (frgnMode ? sec.frgn_consecutive_total_count : sec.consecutive_total_count) || consecList.length
+      );
       const isFallback = false;
 
       let rows = consecList;
       notice.classList.remove("show");
 
       if (doubleOnly) {
-        rows = rows.filter((r) => Boolean(r.is_double_buy_streak));
+        rows = rows.filter((r) => Boolean(frgnMode ? r.is_frgn_double_buy_streak : r.is_double_buy_streak));
       }
 
-      // 선택된 컬럼 기준 정렬 (기본: 1차 기관 누적 순매수 금액순, 2차 동률 시 시가총액순)
+      // 선택된 컬럼 기준 정렬 (기본: 1차 주체 누적 순매수 금액순, 2차 동률 시 시가총액순)
       rows = [...rows].sort((a, b) => {
         const va = getSortValue(a, sortKey, isFallback);
         const vb = getSortValue(b, sortKey, isFallback);
@@ -2036,52 +2312,64 @@
         if (va !== vb) {
           return sortDir === "desc" ? vb - va : va - vb;
         }
-        // 동률 시 2차 정렬: 시가총액 내림차순, 그래도 동률이면 기관 누적 순매수 금액 내림차순
+        // 동률 시 2차 정렬: 시가총액 내림차순, 그래도 동률이면 기본 주체 누적 순매수 금액 내림차순
         const aMcap = getSortValue(a, "market_cap_eok", isFallback) ?? -Infinity;
         const bMcap = getSortValue(b, "market_cap_eok", isFallback) ?? -Infinity;
         if (aMcap !== bMcap) return bMcap - aMcap;
-        const aInst = getSortValue(a, "inst_amt", isFallback) ?? -Infinity;
-        const bInst = getSortValue(b, "inst_amt", isFallback) ?? -Infinity;
-        return bInst - aInst;
+        const aPri = getSortValue(a, defaultSortKey, isFallback) ?? -Infinity;
+        const bPri = getSortValue(b, defaultSortKey, isFallback) ?? -Infinity;
+        return bPri - aPri;
       }).slice(0, maxRank);
 
       const resetBtn = document.getElementById("btnResetDefaultSort");
       if (resetBtn) {
-        resetBtn.classList.toggle("active", sortKey === "inst_amt" && sortDir === "desc");
+        resetBtn.textContent = `🏆 ${invName} 순매수 금액순 TOP ${maxRank}`;
+        resetBtn.title = `기본 순위 기준(${invName} 순매수 금액순 · 동률 시 시총순)으로 정렬 초기화`;
+        resetBtn.classList.toggle("active", sortKey === defaultSortKey && sortDir === "desc");
       }
       document.getElementById("doubleOnlyBtn").classList.toggle("active", doubleOnly);
       updateSortHeaders();
 
-      colInstCum.textContent = "기관 누적 (연속기간)";
-      colFrgnCum.textContent = "외국인 누적 (연속기간)";
-
-      const sortLabel = sortKey === "inst_amt" && sortDir === "desc"
-        ? "기관 순매수 금액순 (동률 시 시총순)"
-        : `${SORT_LABELS[sortKey] || "기관 누적 순매수 금액"} ${sortDir === "desc" ? "높은 순" : "낮은 순"}`;
+      const sortLabel = sortKey === defaultSortKey && sortDir === "desc"
+        ? `${invName} 순매수 금액순 (동률 시 시총순)`
+        : `${SORT_LABELS[sortKey] || `${invName} 누적 순매수 금액`} ${sortDir === "desc" ? "높은 순" : "낮은 순"}`;
       const countLabel = (!doubleOnly && totalConsec > rows.length)
         ? `상위 1~${rows.length}위 / 전체 ${totalConsec}종목`
         : `상위 1~${rows.length}위`;
-      titleEl.textContent = `[${marketName} · ${activeSector}] 시총 2,000억+ · 기관 5일+ 연속 (${rows.length > 0 ? countLabel : "0종목"}${doubleOnly ? " · 쌍끌이 필터" : ""})`;
-      captionEl.textContent = `기준: 기관 순매수 금액순 (동률 시 시총순) TOP ${maxRank} · 현재 정렬: ${sortLabel} · 행 클릭 시 상세 펼치기`;
+      titleEl.textContent = `[${marketName} · ${activeSector}] 시총 2,000억+ · ${invName} 5일+ 연속 (${rows.length > 0 ? countLabel : "0종목"}${doubleOnly ? " · 쌍끌이 필터" : ""})`;
+      captionEl.textContent = `기준: ${invName} 순매수 금액순 (동률 시 시총순) TOP ${maxRank} · 현재 정렬: ${sortLabel} · 행 클릭 시 상세 펼치기`;
 
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="13" class="empty-state">${doubleOnly ? "현재 조건에 해당하는 쌍끌이 매수 종목이 없습니다." : "기준 거래일 현재 해당 섹터에서 시총 2,000억 원 이상 · 기관 5거래일 이상 연속 순매수 조건을 충족한 종목이 없습니다."}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="13" class="empty-state">${doubleOnly ? "현재 조건에 해당하는 쌍끌이 매수 종목이 없습니다." : `기준 거래일 현재 해당 섹터에서 시총 2,000억 원 이상 · ${invName} 5거래일 이상 연속 순매수 조건을 충족한 종목이 없습니다.`}</td></tr>`;
         return;
       }
 
       tbody.innerHTML = rows.map((row, idx) => {
         const displayRank = idx + 1;
-        const instAmt = row.streak_net_buy_eok;
-        const instVol = row.streak_net_buy_vol;
-        const frgnAmt = row.frgn_streak_net_buy_eok ?? 0;
-        const frgnVol = row.frgn_streak_net_buy_vol ?? 0;
-        const isDouble = Boolean(row.is_double_buy_streak);
-        const statusLabel = row.supply_status_streak;
+        const isDouble = Boolean(frgnMode ? row.is_frgn_double_buy_streak : row.is_double_buy_streak);
+        const statusLabel = (frgnMode ? row.frgn_supply_status_streak : row.supply_status_streak) || `${invName} 단독`;
 
-        const instStreakCls = row.consecutive_days >= 5 ? "streak-buy" : "streak-normal";
-        const instStreakLabel = row.consecutive_days > 0 ? `${row.consecutive_days}일 연속` : "0일";
+        const instAmt = frgnMode
+          ? (row.inst_during_frgn_streak_net_buy_eok ?? 0)
+          : (row.streak_net_buy_eok ?? 0);
+        const instVol = frgnMode
+          ? (row.inst_during_frgn_streak_net_buy_vol ?? 0)
+          : (row.streak_net_buy_vol ?? 0);
+        const frgnAmt = frgnMode
+          ? (row.frgn_own_streak_net_buy_eok ?? 0)
+          : (row.frgn_streak_net_buy_eok ?? 0);
+        const frgnVol = frgnMode
+          ? (row.frgn_own_streak_net_buy_vol ?? 0)
+          : (row.frgn_streak_net_buy_vol ?? 0);
+
+        const instStreakCls = (row.consecutive_days || 0) >= 5 ? "streak-buy" : "streak-normal";
+        const instStreakLabel = (row.consecutive_days || 0) > 0 ? `${row.consecutive_days}일 연속` : "0일";
+        const frgnBuyDays = Number(row.frgn_buy_consecutive_days ?? Math.max(0, Number(row.frgn_consecutive_days || 0)));
+        const frgnStreakCls = frgnBuyDays >= 5 ? "streak-buy" : "streak-normal";
+        const frgnStreakLabel = frgnBuyDays > 0 ? `${frgnBuyDays}일 연속` : "0일";
+        const instSignedDays = row.inst_consecutive_days ?? row.consecutive_days ?? 0;
+
         const naverUrl = `https://finance.naver.com/item/main.naver?code=${row.code}`;
-
         const specialtyHtml = row.specialty
           ? `<div><span class="specialty-tag">${row.specialty}</span></div>`
           : "";
@@ -2089,6 +2377,38 @@
 
         const instHoldTip = `${row.inst_holding_basis || "최근 250거래일 누적 기준 기관 순매수 추정(현재가 평가)"} | 20일 중 ${row.inst_buy_days_20d ?? 0}일 순매수 평단`;
         const frgnHoldTip = `외국인 보유주식수 ${row.frgn_holding_shares ? fmtNum(row.frgn_holding_shares) + "주" : "-"} × 현재가 평가 | 20일 중 ${row.frgn_buy_days_20d ?? 0}일 순매수 평단`;
+
+        const instCellsHtml = `
+          <td class="td-center">
+            ${frgnMode
+              ? renderFrgnStreak(instSignedDays)
+              : `<span class="streak-badge ${instStreakCls}">${instStreakLabel}</span>`}
+            ${renderMiniDots(row.recent_5d_daily, "inst")}
+          </td>
+          <td class="td-right">
+            <div class="amt-main ${flowColorClass(instAmt)}">${fmtEok(instAmt)}</div>
+            <div class="vol-sub">${fmtVol(instVol)}</div>
+          </td>
+          <td class="td-right">
+            ${renderHoldingCell(row.inst_holding_eok, row.inst_holding_ratio, row.inst_avg_price_20d, row.inst_avg_gap_pct, { signed: true, tooltip: instHoldTip })}
+          </td>
+        `;
+
+        const frgnCellsHtml = `
+          <td class="td-center">
+            ${frgnMode
+              ? `<span class="streak-badge ${frgnStreakCls}">${frgnStreakLabel}</span>`
+              : renderFrgnStreak(row.frgn_consecutive_days)}
+            ${renderMiniDots(row.recent_5d_daily, "frgn")}
+          </td>
+          <td class="td-right">
+            <div class="amt-main ${flowColorClass(frgnAmt)}">${fmtEok(frgnAmt)}</div>
+            <div class="vol-sub">${fmtVol(frgnVol)}</div>
+          </td>
+          <td class="td-right">
+            ${renderHoldingCell(row.frgn_holding_eok, row.frgn_holding_ratio, row.frgn_avg_price_20d, row.frgn_avg_gap_pct, { signed: false, tooltip: frgnHoldTip })}
+          </td>
+        `;
 
         return `
           <tr class="stock-row ${isDouble ? "row-double" : ""} ${isExpanded ? "is-expanded" : ""}" data-code="${row.code}" aria-expanded="${isExpanded}">
@@ -2109,28 +2429,7 @@
             </td>
             <td class="td-center">${render7dTrendCell(row)}</td>
             <td class="td-right">${renderTargetCell(row)}</td>
-            <td class="td-center">
-              <span class="streak-badge ${instStreakCls}">${instStreakLabel}</span>
-              ${renderMiniDots(row.recent_5d_daily, "inst")}
-            </td>
-            <td class="td-right">
-              <div class="amt-main ${flowColorClass(instAmt)}">${fmtEok(instAmt)}</div>
-              <div class="vol-sub">${fmtVol(instVol)}</div>
-            </td>
-            <td class="td-right">
-              ${renderHoldingCell(row.inst_holding_eok, row.inst_holding_ratio, row.inst_avg_price_20d, row.inst_avg_gap_pct, { signed: true, tooltip: instHoldTip })}
-            </td>
-            <td class="td-center">
-              ${renderFrgnStreak(row.frgn_consecutive_days)}
-              ${renderMiniDots(row.recent_5d_daily, "frgn")}
-            </td>
-            <td class="td-right">
-              <div class="amt-main ${flowColorClass(frgnAmt)}">${fmtEok(frgnAmt)}</div>
-              <div class="vol-sub">${fmtVol(frgnVol)}</div>
-            </td>
-            <td class="td-right">
-              ${renderHoldingCell(row.frgn_holding_eok, row.frgn_holding_ratio, row.frgn_avg_price_20d, row.frgn_avg_gap_pct, { signed: false, tooltip: frgnHoldTip })}
-            </td>
+            ${frgnMode ? frgnCellsHtml + instCellsHtml : instCellsHtml + frgnCellsHtml}
             <td class="td-center">
               ${renderSupplyStatus(isDouble, statusLabel)}
             </td>
@@ -2154,45 +2453,74 @@
       const bodyEl = document.getElementById("holdingChartBody");
       if (!bodyEl || !sec) return;
 
-      const list = (sec.inst_holding_top10 || []).slice(0, 10);
-      const totalPositive = Number(sec.inst_holding_total_count || list.length);
+      const frgnMode = isForeignMode();
+      const holdDays = appData?.inst_holding_days || 250;
+      const list = (frgnMode ? (sec.frgn_holding_top10 || []) : (sec.inst_holding_top10 || [])).slice(0, 10);
+      const totalPositive = Number(
+        (frgnMode ? sec.frgn_holding_total_count : sec.inst_holding_total_count) || list.length
+      );
       const tradeDate = appData?.latest_trade_date || "-";
 
-      titleEl.textContent = `🏛️ [${marketName} · ${activeSector}] 기관 보유금액 상위 1~${list.length}위 차트 (${tradeDate} 기준)`;
-      captionEl.textContent = `시총 2,000억+ 섹터 전체 대상 (양수 ${totalPositive}종목 중 TOP ${list.length}) · 최근 250거래일 누적 기준 기관 순매수 추정 평가금액 · 호버 시 상세 툴팁`;
+      if (frgnMode) {
+        titleEl.textContent = `🌐 [${marketName} · ${activeSector}] 외국인 보유금액 상위 1~${list.length}위 차트 (${tradeDate} 기준)`;
+        captionEl.textContent = `시총 2,000억+ 섹터 전체 대상 (보유 ${totalPositive}종목 중 TOP ${list.length}) · 최신 거래일 외국인 보유수량 × 현재가 평가금액(지분율 기준) · 호버 시 상세 툴팁`;
+      } else {
+        titleEl.textContent = `🏛️ [${marketName} · ${activeSector}] 기관 보유금액 상위 1~${list.length}위 차트 (${tradeDate} 기준)`;
+        captionEl.textContent = `시총 2,000억+ 섹터 전체 대상 (양수 ${totalPositive}종목 중 TOP ${list.length}) · 최근 ${holdDays}거래일 누적 기준 기관 순매수 추정 평가금액 · 호버 시 상세 툴팁`;
+      }
 
       if (!list.length) {
-        bodyEl.innerHTML = `<div class="empty-state">기준 거래일 현재 해당 섹터(시총 2,000억+)에서 기관 보유평가금액(최근 250거래일 누적 기준) 양수 종목이 없습니다.</div>`;
+        bodyEl.innerHTML = `<div class="empty-state">${frgnMode
+          ? "기준 거래일 현재 해당 섹터(시총 2,000억+)에서 외국인 보유평가금액 집계 종목이 없습니다."
+          : `기준 거래일 현재 해당 섹터(시총 2,000억+)에서 기관 보유평가금액(최근 ${holdDays}거래일 누적 기준) 양수 종목이 없습니다.`}</div>`;
         return;
       }
 
-      const maxHold = Math.max(...list.map((it) => Number(it.inst_holding_eok || 0)), 1);
+      const holdKey = frgnMode ? "frgn_holding_eok" : "inst_holding_eok";
+      const ratioKey = frgnMode ? "frgn_holding_ratio" : "inst_holding_ratio";
+      const avgKey = frgnMode ? "frgn_avg_price_20d" : "inst_avg_price_20d";
+      const gapKey = frgnMode ? "frgn_avg_gap_pct" : "inst_avg_gap_pct";
+      const oppRatioKey = frgnMode ? "inst_holding_ratio" : "frgn_holding_ratio";
+
+      const maxHold = Math.max(...list.map((it) => Number(it[holdKey] || 0)), 1);
 
       bodyEl.innerHTML = list.map((item, idx) => {
         const rk = Number(item.rank || (idx + 1));
-        const holdEok = Number(item.inst_holding_eok || 0);
+        const holdEok = Number(item[holdKey] || 0);
+        const ratioVal = item[ratioKey];
+        const avgVal = item[avgKey];
+        const gapVal = item[gapKey];
+        const oppRatioVal = item[oppRatioKey];
+
         const pctWidth = Math.max(4, Math.min(100, (holdEok / maxHold) * 100));
         const holdText = holdEok >= 1000
           ? `${Math.round(holdEok).toLocaleString("ko-KR")}억 원`
           : `${holdEok.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}억 원`;
-        const ratioText = item.inst_holding_ratio !== null && item.inst_holding_ratio !== undefined
-          ? `${Number(item.inst_holding_ratio).toFixed(2)}%`
+        const ratioText = ratioVal !== null && ratioVal !== undefined
+          ? `${Number(ratioVal).toFixed(2)}%`
           : "-";
 
         let avgSub = "평단 -";
-        if (item.inst_avg_price_20d !== null && item.inst_avg_price_20d !== undefined) {
-          const g = item.inst_avg_gap_pct;
-          const gHtml = (g !== null && g !== undefined)
-            ? ` <span class="${flowColorClass(g)}" style="font-weight:700;">(${g > 0 ? "+" : ""}${Number(g).toFixed(1)}%)</span>`
+        if (avgVal !== null && avgVal !== undefined) {
+          const gHtml = (gapVal !== null && gapVal !== undefined)
+            ? ` <span class="${flowColorClass(gapVal)}" style="font-weight:700;">(${gapVal > 0 ? "+" : ""}${Number(gapVal).toFixed(1)}%)</span>`
             : "";
-          avgSub = `평단 ${fmtPrice(item.inst_avg_price_20d)}${gHtml}`;
+          avgSub = `평단 ${fmtPrice(avgVal)}${gHtml}`;
         }
-        const frgnSub = item.frgn_holding_ratio !== null && item.frgn_holding_ratio !== undefined
-          ? ` · 외인 ${Number(item.frgn_holding_ratio).toFixed(1)}%`
+        const oppSub = oppRatioVal !== null && oppRatioVal !== undefined
+          ? (frgnMode
+              ? ` · 기관 ${Number(oppRatioVal) > 0 ? "+" : ""}${Number(oppRatioVal).toFixed(1)}%`
+              : ` · 외인 ${Number(oppRatioVal).toFixed(1)}%`)
           : "";
 
         let barCls = "";
-        if (rk <= 3) {
+        if (frgnMode) {
+          if (rk <= 3) {
+            barCls = marketKey === "KOSPI" ? "frgn-top3-kospi" : "frgn-top3-kosdaq";
+          } else {
+            barCls = marketKey === "KOSPI" ? "frgn-std-kospi" : "frgn-std-kosdaq";
+          }
+        } else if (rk <= 3) {
           barCls = marketKey === "KOSPI" ? "top3-kospi" : "top3-kosdaq";
         } else if (marketKey === "KOSPI") {
           barCls = "std-kospi";
@@ -2203,6 +2531,7 @@
 
         return `
           <div class="hbar-row"
+            data-investor="${activeInvestor}"
             data-rank="${rk}"
             data-name="${item.name}"
             data-code="${item.code}"
@@ -2210,10 +2539,10 @@
             data-chg="${item.change_pct ?? ""}"
             data-mcap="${item.market_cap_eok ?? ""}"
             data-hold="${holdEok}"
-            data-ratio="${item.inst_holding_ratio ?? ""}"
-            data-avg="${item.inst_avg_price_20d ?? ""}"
-            data-gap="${item.inst_avg_gap_pct ?? ""}"
-            data-frgn="${item.frgn_holding_ratio ?? ""}"
+            data-ratio="${ratioVal ?? ""}"
+            data-avg="${avgVal ?? ""}"
+            data-gap="${gapVal ?? ""}"
+            data-opp-ratio="${oppRatioVal ?? ""}"
           >
             <div class="hbar-meta">
               ${renderRankBadge(rk)}
@@ -2233,11 +2562,29 @@
                 <span class="hbar-val-main">${holdText}</span>
                 <span class="hbar-val-ratio">/ ${ratioText}</span>
               </div>
-              <div class="hbar-val-sub">${avgSub}${frgnSub}</div>
+              <div class="hbar-val-sub">${avgSub}${oppSub}</div>
             </div>
           </div>
         `;
       }).join("");
+    }
+
+    function selectInvestor(invKey) {
+      const normalized = invKey === "frgn" ? "frgn" : "inst";
+      activeInvestor = normalized;
+      sortKey = getDefaultSortKey();
+      sortDir = "desc";
+      expandedCodes.clear();
+      if (window.history && window.history.replaceState) {
+        const targetHash = normalized === "frgn" ? "#foreign" : "#inst";
+        window.history.replaceState(null, "", targetHash);
+      }
+      renderInvestorSwitcher();
+      renderMarketSwitcher();
+      renderKpis();
+      renderTabs();
+      renderTable();
+      renderHoldingChart();
     }
 
     function selectMarket(marketKey) {
@@ -2249,7 +2596,7 @@
       if (!activeSector || !mData.sectors[activeSector]) {
         activeSector = order[0];
       }
-      sortKey = "inst_amt";
+      sortKey = getDefaultSortKey();
       sortDir = "desc";
       expandedCodes.clear();
       renderMarketSwitcher();
@@ -2261,7 +2608,7 @@
 
     function selectSector(sectorName) {
       activeSector = sectorName;
-      sortKey = "inst_amt";
+      sortKey = getDefaultSortKey();
       sortDir = "desc";
       expandedCodes.clear();
       renderKpis();
@@ -2279,6 +2626,10 @@
       document.getElementById("footerSource").textContent =
         `데이터 출처: ${data.data_sources?.flow || "-"}${capSrc}${clsSrc} | 컨센서스: ${data.data_sources?.consensus || "-"}`;
 
+      activeInvestor = detectInitialInvestor();
+      sortKey = getDefaultSortKey();
+      sortDir = "desc";
+
       const mOrder = getMarketOrder();
       activeMarket = mOrder[0] || "KOSDAQ";
       const mData = getActiveMarketData();
@@ -2286,7 +2637,7 @@
       activeSector = sOrder[0];
 
       document.getElementById("btnResetDefaultSort").addEventListener("click", () => {
-        sortKey = "inst_amt";
+        sortKey = getDefaultSortKey();
         sortDir = "desc";
         renderTable();
       });
@@ -2295,8 +2646,11 @@
         renderTable();
       });
 
-      document.querySelectorAll("table.main-table > thead th.sortable").forEach((th) => {
-        th.addEventListener("click", () => {
+      const tableHead = document.getElementById("tableHead");
+      if (tableHead) {
+        tableHead.addEventListener("click", (e) => {
+          const th = e.target.closest("th.sortable");
+          if (!th) return;
           const clickedKey = th.dataset.sort;
           if (sortKey === clickedKey) {
             sortDir = sortDir === "desc" ? "asc" : "desc";
@@ -2306,9 +2660,17 @@
           }
           renderTable();
         });
+      }
+
+      window.addEventListener("hashchange", () => {
+        const nextInv = detectInitialInvestor();
+        if (nextInv !== activeInvestor) {
+          selectInvestor(nextInv);
+        }
       });
 
       setupTooltipHandlers();
+      renderInvestorSwitcher();
       renderMarketSwitcher();
       renderKpis();
       renderTabs();

@@ -5,10 +5,12 @@
 - 고정 종목 리스트/딕셔너리 및 이전 data.json 참조 없이, 실행 시점마다 백지상태(Zero-Base)에서 새로 스캔합니다.
 - Step 1 (전 종목 시총 로드): pykrx.stock.get_market_cap(latest_date, market='KOSDAQ'/'KOSPI') 우선 로드 (불가 시 네이버 전 종목 시총 API 폴백)
 - Step 2 (1차 필터): 시가총액 2,000억 원 미만, 스팩(SPAC), 리츠, 우선주, ETF/ETN, 거래정지 종목 제외
-- Step 3 (2차 필터): 섹터 제한 없이 남은 전 종목의 최근 5거래일 기관 순매수량(>0) 연속 충족 종목 전수 추출
+- Step 3 (2차 필터): 섹터 제한 없이 남은 전 종목의 최근 5거래일 기관 순매수량(>0) 및 외국인 순매수량(>0) 연속 충족 종목 전수 추출
 - Step 4 (7대 섹터 자동 분류): 네이버 금융 업종·테마 + 기업개요(WiseReport) + Open DART 기업개황으로 7대 섹터 매칭 (기타 업종 제외)
-- Step 5 (순위 정렬 및 TOP 10): 시장·섹터별 (-inst_net_buy_amount, -market_cap) 정렬 TOP 1~10 및
-  Step 2 전 종목 기반 섹터별 기관 보유금액 TOP 1~10을 data.json / data.js에 완전 덮어쓰기 후 Gmail 발송
+- Step 5 (순위 정렬 및 TOP 10):
+  · 기관 기준: 시장·섹터별 (-inst_net_buy_amount, -market_cap) 정렬 TOP 1~10 + 기관 보유금액(250거래일 추정) TOP 1~10
+  · 외국인 기준: 시장·섹터별 (-frgn_net_buy_amount, -market_cap) 정렬 TOP 1~10 + 외국인 보유평가금액 TOP 1~10
+  결과를 data.json / data.js에 완전 덮어쓰기 후 Gmail 발송
 """
 
 from __future__ import annotations
@@ -677,50 +679,69 @@ def step1_and_step2_zero_base_scan(
     return by_market, raw_counts, "naver", False, False, None
 
 
-def scan_5d_consecutive_inst(
+def scan_5d_consecutive_investors(
     all_stocks: list[dict[str, Any]],
     today_ymd: str,
-) -> list[dict[str, Any]]:
-    """전 상장 보통주를 병렬 스캔하여 '기관 5거래일 이상 연속 순매수' 조건을 충족하는 종목만 1차 필터링합니다."""
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """전 상장 보통주를 병렬 스캔하여 '기관 5거래일+ 연속 순매수' 및 '외국인 5거래일+ 연속 순매수' 종목을 동시 추출합니다."""
 
-    def _check_one(stock_meta: dict[str, Any]) -> dict[str, Any] | None:
+    def _check_one(stock_meta: dict[str, Any]) -> tuple[bool, bool, dict[str, Any]]:
         code = stock_meta["code"]
         sess = _get_session()
         try:
             url = f"https://m.stock.naver.com/api/stock/{code}/trend?pageSize=6&bizdate={today_ymd}"
             resp = sess.get(url, headers=HEADERS, timeout=8)
             if resp.status_code != 200 or not resp.text.strip():
-                return None
+                return False, False, stock_meta
             arr = resp.json()
             if not isinstance(arr, list) or len(arr) < MIN_CONSECUTIVE_DAYS:
-                return None
-            consec = 0
+                return False, False, stock_meta
+            inst_consec = 0
             for row in arr[:MIN_CONSECUTIVE_DAYS]:
                 inst_vol = parse_number(row.get("organPureBuyQuant"))
                 if inst_vol is not None and inst_vol > 0:
-                    consec += 1
+                    inst_consec += 1
                 else:
                     break
-            if consec >= MIN_CONSECUTIVE_DAYS:
-                return stock_meta
+            frgn_consec = 0
+            for row in arr[:MIN_CONSECUTIVE_DAYS]:
+                frgn_vol = parse_number(row.get("foreignerPureBuyQuant"))
+                if frgn_vol is not None and frgn_vol > 0:
+                    frgn_consec += 1
+                else:
+                    break
+            return (
+                inst_consec >= MIN_CONSECUTIVE_DAYS,
+                frgn_consec >= MIN_CONSECUTIVE_DAYS,
+                stock_meta,
+            )
         except Exception:
-            return None
-        return None
+            return False, False, stock_meta
 
-    passed: list[dict[str, Any]] = []
+    passed_inst: list[dict[str, Any]] = []
+    passed_frgn: list[dict[str, Any]] = []
     with ThreadPoolExecutor(max_workers=24) as executor:
-        for res in executor.map(_check_one, all_stocks):
-            if res is not None:
-                passed.append(res)
+        for ok_inst, ok_frgn, meta in executor.map(_check_one, all_stocks):
+            if ok_inst:
+                passed_inst.append(meta)
+            if ok_frgn:
+                passed_frgn.append(meta)
 
     logger.info(
         "1차 전수 스캔 완료 (기관 %d거래일+ 연속 순매수): 총 %d종목 통과 (코스닥 %d종목 · 코스피 %d종목)",
         MIN_CONSECUTIVE_DAYS,
-        len(passed),
-        sum(1 for x in passed if x["market"] == "KOSDAQ"),
-        sum(1 for x in passed if x["market"] == "KOSPI"),
+        len(passed_inst),
+        sum(1 for x in passed_inst if x["market"] == "KOSDAQ"),
+        sum(1 for x in passed_inst if x["market"] == "KOSPI"),
     )
-    return passed
+    logger.info(
+        "1차 전수 스캔 완료 (외국인 %d거래일+ 연속 순매수): 총 %d종목 통과 (코스닥 %d종목 · 코스피 %d종목)",
+        MIN_CONSECUTIVE_DAYS,
+        len(passed_frgn),
+        sum(1 for x in passed_frgn if x["market"] == "KOSDAQ"),
+        sum(1 for x in passed_frgn if x["market"] == "KOSPI"),
+    )
+    return passed_inst, passed_frgn
 
 
 def build_dynamic_sector_catalog() -> tuple[dict[str, dict[str, list[str]]], dict[str, str]]:
@@ -1344,7 +1365,7 @@ def analyze_stock_detail(
             flow_records, "frgn_vol", "frgn_val_krw", current_price, AVG_PRICE_DAYS
         )
 
-        # 6. 기관 연속 순매수 일수 및 해당 기간 기관·외국인 누적 순매수 계산
+        # 6. 기관 연속 순매수(+)/순매도(-) 일수 및 기관 연속기간 기관·외국인 누적 순매수 계산
         consecutive_days = 0
         streak_vol = 0
         streak_val_krw = 0
@@ -1360,24 +1381,40 @@ def analyze_stock_detail(
             else:
                 break
 
-        if consecutive_days < MIN_CONSECUTIVE_DAYS:
-            return None
-
-        # 7. 외국인 연속 순매수(+) / 순매도(-) 일수 계산
-        frgn_consecutive_days = 0
-        first_frgn = flow_records[0]["frgn_vol"]
-        if first_frgn > 0:
+        inst_consecutive_days = consecutive_days
+        if inst_consecutive_days == 0 and flow_records[0]["inst_vol"] < 0:
             for rec in flow_records:
-                if rec["frgn_vol"] > 0:
-                    frgn_consecutive_days += 1
+                if rec["inst_vol"] < 0:
+                    inst_consecutive_days -= 1
                 else:
                     break
-        elif first_frgn < 0:
+
+        # 7. 외국인 연속 순매수(+)/순매도(-) 일수 및 외국인 연속기간 외국인·기관 누적 순매수 계산
+        frgn_buy_consecutive_days = 0
+        frgn_own_streak_vol = 0
+        frgn_own_streak_val_krw = 0
+        inst_during_frgn_streak_vol = 0
+        inst_during_frgn_streak_val_krw = 0
+        for rec in flow_records:
+            if rec["frgn_vol"] > 0:
+                frgn_buy_consecutive_days += 1
+                frgn_own_streak_vol += rec["frgn_vol"]
+                frgn_own_streak_val_krw += rec["frgn_val_krw"]
+                inst_during_frgn_streak_vol += rec["inst_vol"]
+                inst_during_frgn_streak_val_krw += rec["inst_val_krw"]
+            else:
+                break
+
+        frgn_consecutive_days = frgn_buy_consecutive_days
+        if frgn_consecutive_days == 0 and flow_records[0]["frgn_vol"] < 0:
             for rec in flow_records:
                 if rec["frgn_vol"] < 0:
                     frgn_consecutive_days -= 1
                 else:
                     break
+
+        if consecutive_days < MIN_CONSECUTIVE_DAYS and frgn_buy_consecutive_days < MIN_CONSECUTIVE_DAYS:
+            return None
 
         # 8. 최근 5거래일 기관·외국인 누적 순매수 계산
         recent_5 = flow_records[:5]
@@ -1386,10 +1423,14 @@ def analyze_stock_detail(
         frgn_recent_5d_vol = sum(r["frgn_vol"] for r in recent_5)
         frgn_recent_5d_val_krw = sum(r["frgn_val_krw"] for r in recent_5)
 
-        # 9. 쌍끌이 매수 플래그
+        # 9. 쌍끌이 매수 플래그 (기관 기준 / 외국인 기준 각각 판정)
         is_double_buy_streak = bool(consecutive_days >= MIN_CONSECUTIVE_DAYS and frgn_streak_vol > 0)
+        is_frgn_double_buy_streak = bool(
+            frgn_buy_consecutive_days >= MIN_CONSECUTIVE_DAYS and inst_during_frgn_streak_vol > 0
+        )
         is_double_buy_5d = bool(recent_5d_vol > 0 and frgn_recent_5d_vol > 0)
         supply_status_streak = "기관+외국인 쌍끌이" if is_double_buy_streak else "기관 단독"
+        frgn_supply_status_streak = "기관+외국인 쌍끌이" if is_frgn_double_buy_streak else "외국인 단독"
         supply_status_5d = (
             "기관+외국인 쌍끌이"
             if is_double_buy_5d
@@ -1466,19 +1507,27 @@ def analyze_stock_detail(
             "upside_pct": upside_pct,
             "target_source": target_source,
             "consecutive_days": consecutive_days,
+            "inst_consecutive_days": inst_consecutive_days,
             "streak_net_buy_eok": round(streak_val_krw / 1e8, 2),
             "streak_net_buy_vol": streak_vol,
             "recent_5d_net_buy_eok": round(recent_5d_val_krw / 1e8, 2),
             "recent_5d_net_buy_vol": recent_5d_vol,
             "frgn_consecutive_days": frgn_consecutive_days,
+            "frgn_buy_consecutive_days": frgn_buy_consecutive_days,
             "frgn_streak_net_buy_eok": round(frgn_streak_val_krw / 1e8, 2),
             "frgn_streak_net_buy_vol": frgn_streak_vol,
+            "frgn_own_streak_net_buy_eok": round(frgn_own_streak_val_krw / 1e8, 2),
+            "frgn_own_streak_net_buy_vol": frgn_own_streak_vol,
+            "inst_during_frgn_streak_net_buy_eok": round(inst_during_frgn_streak_val_krw / 1e8, 2),
+            "inst_during_frgn_streak_net_buy_vol": inst_during_frgn_streak_vol,
             "frgn_recent_5d_net_buy_eok": round(frgn_recent_5d_val_krw / 1e8, 2),
             "frgn_recent_5d_net_buy_vol": frgn_recent_5d_vol,
             "is_double_buy": is_double_buy_streak,
             "is_double_buy_streak": is_double_buy_streak,
+            "is_frgn_double_buy_streak": is_frgn_double_buy_streak,
             "is_double_buy_5d": is_double_buy_5d,
             "supply_status_streak": supply_status_streak,
+            "frgn_supply_status_streak": frgn_supply_status_streak,
             "supply_status_5d": supply_status_5d,
             "latest_trade_date": latest_trade_date,
             "flow_source": flow_source,
@@ -1499,13 +1548,14 @@ def analyze_stock_detail(
         return None
 
 
-def analyze_stock_inst_holding_fast(
+def analyze_stock_holding_fast(
     stock_meta: dict[str, Any],
     use_pykrx_flow: bool,
+    use_pykrx_cap: bool,
     pykrx_end_ymd: str | None,
     today_ymd: str,
 ) -> dict[str, Any] | None:
-    """기관 보유금액 TOP 10 집계용 경량 250거래일(약 1년) 수급·평단가·외국인 지분율 조회."""
+    """기관·외국인 보유금액 TOP 10 집계용 경량 250거래일(약 1년) 수급·평단가·외국인 지분율/보유금액 조회."""
     market = stock_meta["market"]
     code = stock_meta["code"]
     name = stock_meta.get("name") or code
@@ -1537,6 +1587,7 @@ def analyze_stock_inst_holding_fast(
                 inst_vol = parse_number(item.get("organPureBuyQuant"))
                 if inst_vol is None:
                     continue
+                frgn_vol = parse_number(item.get("foreignerPureBuyQuant")) or 0
                 cp = parse_number(item.get("closePrice")) or current_price
                 frgn_hold_ratio = parse_float(item.get("foreignerHoldRatio"))
                 flow_records.append(
@@ -1544,6 +1595,8 @@ def analyze_stock_inst_holding_fast(
                         "date": f"{ymd_compact[:4]}-{ymd_compact[4:6]}-{ymd_compact[6:8]}",
                         "inst_vol": inst_vol,
                         "inst_val_krw": inst_vol * cp,
+                        "frgn_vol": frgn_vol,
+                        "frgn_val_krw": frgn_vol * cp,
                         "close_price": cp,
                         "frgn_hold_ratio": round(frgn_hold_ratio, 2) if frgn_hold_ratio is not None else None,
                     }
@@ -1564,7 +1617,39 @@ def analyze_stock_inst_holding_fast(
         inst_avg_price_20d, inst_avg_gap_pct, inst_buy_days_20d = calc_20d_avg_price(
             flow_records, "inst_vol", "inst_val_krw", current_price, AVG_PRICE_DAYS
         )
+        frgn_avg_price_20d, frgn_avg_gap_pct, frgn_buy_days_20d = calc_20d_avg_price(
+            flow_records, "frgn_vol", "frgn_val_krw", current_price, AVG_PRICE_DAYS
+        )
+
         frgn_holding_ratio = flow_records[0].get("frgn_hold_ratio")
+        frgn_holding_shares: int | None = None
+        frgn_holding_source: str | None = "naver" if frgn_holding_ratio is not None else None
+
+        if frgn_holding_ratio is None and use_pykrx_cap and pykrx_end_ymd:
+            krx_info = fetch_pykrx_market_cap_and_foreign(code, pykrx_end_ymd)
+            if krx_info.get("frgn_holding_ratio") is not None:
+                frgn_holding_ratio = krx_info["frgn_holding_ratio"]
+                frgn_holding_source = "pykrx"
+            if krx_info.get("frgn_holding_shares") is not None:
+                frgn_holding_shares = krx_info["frgn_holding_shares"]
+                frgn_holding_source = "pykrx"
+
+        if frgn_holding_ratio is None:
+            latest_trend = fetch_naver_trend_raw(session, code, today_ymd, target_days=1)
+            if latest_trend:
+                fr = parse_float(latest_trend[0].get("foreignerHoldRatio"))
+                if fr is not None:
+                    frgn_holding_ratio = round(fr, 2)
+                    frgn_holding_source = "naver"
+
+        frgn_holding_eok: float | None = None
+        if frgn_holding_shares is not None and current_price > 0:
+            frgn_holding_eok = round((frgn_holding_shares * current_price) / 1e8, 1)
+        elif frgn_holding_ratio is not None and market_cap_eok > 0:
+            frgn_holding_eok = round(market_cap_eok * (frgn_holding_ratio / 100.0), 1)
+            if current_price > 0:
+                frgn_holding_shares = int(round((frgn_holding_eok * 1e8) / current_price))
+
         return {
             "market": market,
             "code": code,
@@ -1580,7 +1665,13 @@ def analyze_stock_inst_holding_fast(
             "inst_avg_price_20d": inst_avg_price_20d,
             "inst_avg_gap_pct": inst_avg_gap_pct,
             "inst_buy_days_20d": inst_buy_days_20d,
+            "frgn_holding_eok": frgn_holding_eok,
+            "frgn_holding_shares": frgn_holding_shares,
             "frgn_holding_ratio": frgn_holding_ratio,
+            "frgn_holding_source": frgn_holding_source,
+            "frgn_avg_price_20d": frgn_avg_price_20d,
+            "frgn_avg_gap_pct": frgn_avg_gap_pct,
+            "frgn_buy_days_20d": frgn_buy_days_20d,
         }
     except Exception:
         return None
@@ -1590,33 +1681,39 @@ def print_pipeline_verification_report(
     payload: dict[str, Any],
     raw_listed_counts: dict[str, int],
     listed_by_market: dict[str, list[dict[str, Any]]],
-    passed_stocks: list[dict[str, Any]],
+    passed_inst_stocks: list[dict[str, Any]],
+    passed_frgn_stocks: list[dict[str, Any]],
     prefilter_source: str,
 ) -> None:
-    """터미널 및 GitHub Actions 로그에서 단계별 Zero-Base 스캔 결과를 한눈에 검증할 수 있도록 출력합니다."""
+    """터미널 및 GitHub Actions 로그에서 단계별 Zero-Base 스캔 결과(기관·외국인)를 한눈에 검증할 수 있도록 출력합니다."""
     total_raw = sum(raw_listed_counts.values())
     total_step2 = sum(len(v) for v in listed_by_market.values())
-    total_step3 = len(passed_stocks)
-    step3_kq = sum(1 for x in passed_stocks if x["market"] == "KOSDAQ")
-    step3_ks = sum(1 for x in passed_stocks if x["market"] == "KOSPI")
+    total_step3_inst = len(passed_inst_stocks)
+    step3_inst_kq = sum(1 for x in passed_inst_stocks if x["market"] == "KOSDAQ")
+    step3_inst_ks = sum(1 for x in passed_inst_stocks if x["market"] == "KOSPI")
+    total_step3_frgn = len(passed_frgn_stocks)
+    step3_frgn_kq = sum(1 for x in passed_frgn_stocks if x["market"] == "KOSDAQ")
+    step3_frgn_ks = sum(1 for x in passed_frgn_stocks if x["market"] == "KOSPI")
     summary = payload["summary"]
 
     lines: list[str] = [
         "",
-        "=" * 92,
+        "=" * 96,
         f"[Zero-Base 전 종목 스캔 파이프라인 검증 요약] 기준 거래일: {payload['latest_trade_date']} | 소스: {prefilter_source}",
-        "-" * 92,
-        f"  Step 1. 전체 상장 종목 로드       : {total_raw:,}종목 (코스닥 {raw_listed_counts.get('KOSDAQ', 0):,} · 코스피 {raw_listed_counts.get('KOSPI', 0):,})",
-        f"  Step 2. 1차 필터 (시총 2,000억+)  : {total_step2:,}종목 (코스닥 {len(listed_by_market.get('KOSDAQ', [])):,} · 코스피 {len(listed_by_market.get('KOSPI', [])):,})  [스팩·리츠·우선주·ETF/ETN 제외]",
-        f"  Step 3. 2차 필터 (기관 5일 연속)  : {total_step3:,}종목 (코스닥 {step3_kq:,} · 코스피 {step3_ks:,})  [섹터 제한 없이 전수 추출]",
-        f"  Step 4~5. 7대 섹터 TOP 10 최종    : 고유 {summary['total_consecutive_5d']:,}종목 (쌍끌이 🔥 {summary['total_double_buy']:,}종목)",
-        "-" * 92,
-        "[7개 섹터별 최종 매칭 종목 리스트 (기관 순매수 금액순 TOP 10)]",
+        "-" * 96,
+        f"  Step 1. 전체 상장 종목 로드          : {total_raw:,}종목 (코스닥 {raw_listed_counts.get('KOSDAQ', 0):,} · 코스피 {raw_listed_counts.get('KOSPI', 0):,})",
+        f"  Step 2. 1차 필터 (시총 2,000억+)     : {total_step2:,}종목 (코스닥 {len(listed_by_market.get('KOSDAQ', [])):,} · 코스피 {len(listed_by_market.get('KOSPI', [])):,})  [스팩·리츠·우선주·ETF/ETN 제외]",
+        f"  Step 3-A. 기관 5일 연속 순매수       : {total_step3_inst:,}종목 (코스닥 {step3_inst_kq:,} · 코스피 {step3_inst_ks:,})  [섹터 제한 없이 전수 추출]",
+        f"  Step 3-B. 외국인 5일 연속 순매수     : {total_step3_frgn:,}종목 (코스닥 {step3_frgn_kq:,} · 코스피 {step3_frgn_ks:,})  [섹터 제한 없이 전수 추출]",
+        f"  Step 4~5-A. 기관 7대 섹터 TOP 10     : 고유 {summary['total_consecutive_5d']:,}종목 (쌍끌이 🔥 {summary['total_double_buy']:,}종목)",
+        f"  Step 4~5-B. 외국인 7대 섹터 TOP 10   : 고유 {summary['frgn_total_consecutive_5d']:,}종목 (쌍끌이 🔥 {summary['frgn_total_double_buy']:,}종목)",
+        "-" * 96,
+        "[PART 1. 7개 섹터별 기관 5일+ 연속 최종 매칭 종목 (기관 순매수 금액순 TOP 10)]",
     ]
 
     for mkt in MARKET_ORDER:
         m_data = payload["markets"][mkt]
-        lines.append(f"\n  ▶ {m_data['label']} (TOP 10 고유 {m_data['summary']['total_consecutive_5d']}종목)")
+        lines.append(f"\n  ▶ {m_data['label']} [기관 기준] (TOP 10 고유 {m_data['summary']['total_consecutive_5d']}종목)")
         for sector in SECTOR_ORDER:
             sec = m_data["sectors"][sector]
             stocks = sec["consecutive_stocks"]
@@ -1631,8 +1728,27 @@ def print_pipeline_verification_report(
             lines.append(f"    - [{sector}] 매칭 {total_m}종목 → TOP {len(stocks)}:")
             lines.append("        " + " / ".join(item_summaries))
 
-    lines.append("\n" + "-" * 92)
-    lines.append(f"[추가: 7개 섹터별 기관 보유금액 상위 TOP 1~10 (Step 2 전 종목 기반, {INST_HOLDING_DAYS}거래일 추정)]")
+    lines.append("\n" + "-" * 96)
+    lines.append("[PART 2. 7개 섹터별 외국인 5일+ 연속 최종 매칭 종목 (외국인 순매수 금액순 TOP 10)]")
+    for mkt in MARKET_ORDER:
+        m_data = payload["markets"][mkt]
+        lines.append(f"\n  ▶ {m_data['label']} [외국인 기준] (TOP 10 고유 {m_data['summary']['frgn_total_consecutive_5d']}종목)")
+        for sector in SECTOR_ORDER:
+            sec = m_data["sectors"][sector]
+            stocks = sec["frgn_consecutive_stocks"]
+            total_m = sec["frgn_consecutive_total_count"]
+            if not stocks:
+                lines.append(f"    - [{sector}] 매칭 0종목")
+                continue
+            item_summaries = [
+                f"{it['rank']}위 {it['name']}({it['code']}, {it['frgn_buy_consecutive_days']}일, 외인 {it['frgn_own_streak_net_buy_eok']:+.1f}억, 시총 {it['market_cap_eok']:,.0f}억)"
+                for it in stocks
+            ]
+            lines.append(f"    - [{sector}] 매칭 {total_m}종목 → TOP {len(stocks)}:")
+            lines.append("        " + " / ".join(item_summaries))
+
+    lines.append("\n" + "-" * 96)
+    lines.append(f"[추가 A: 7개 섹터별 기관 보유금액 상위 TOP 1~10 (Step 2 전 종목 기반, {INST_HOLDING_DAYS}거래일 추정)]")
     for mkt in MARKET_ORDER:
         m_data = payload["markets"][mkt]
         lines.append(f"\n  ▶ {m_data['label']}")
@@ -1648,7 +1764,24 @@ def print_pipeline_verification_report(
             )
             lines.append(f"    - [{sector}] 총 {sec['inst_holding_total_count']}종목 중 TOP {len(h_list)}: {top_preview} ...")
 
-    lines.append("=" * 92 + "\n")
+    lines.append("\n" + "-" * 96)
+    lines.append("[추가 B: 7개 섹터별 외국인 보유금액 상위 TOP 1~10 (Step 2 전 종목 기반, 보유평가금액 기준)]")
+    for mkt in MARKET_ORDER:
+        m_data = payload["markets"][mkt]
+        lines.append(f"\n  ▶ {m_data['label']}")
+        for sector in SECTOR_ORDER:
+            sec = m_data["sectors"][sector]
+            h_list = sec["frgn_holding_top10"]
+            if not h_list:
+                lines.append(f"    - [{sector}] 외국인 보유 종목 없음")
+                continue
+            top_preview = ", ".join(
+                f"{it['rank']}위 {it['name']}({it['frgn_holding_eok']:,.0f}억)"
+                for it in h_list[:5]
+            )
+            lines.append(f"    - [{sector}] 총 {sec['frgn_holding_total_count']}종목 중 TOP {len(h_list)}: {top_preview} ...")
+
+    lines.append("=" * 96 + "\n")
     print("\n".join(lines), flush=True)
 
 
@@ -1667,8 +1800,8 @@ def collect_all_sectors() -> dict[str, Any]:
     ) = step1_and_step2_zero_base_scan(now.date())
     all_stocks = listed_by_market["KOSDAQ"] + listed_by_market["KOSPI"]
 
-    # Step 3 (2차 필터 - 핵심): 섹터 제한 없이 Step 2 전 종목에서 기관 5거래일 연속 순매수(>0) 전수 추출
-    passed_stocks = scan_5d_consecutive_inst(all_stocks, today_ymd)
+    # Step 3 (2차 필터 - 핵심): 섹터 제한 없이 Step 2 전 종목에서 기관·외국인 5거래일 연속 순매수(>0) 동시 전수 추출
+    passed_inst_stocks, passed_frgn_stocks = scan_5d_consecutive_investors(all_stocks, today_ymd)
 
     # Step 4 (7개 섹터 자동 분류): 네이버 금융 업종·테마 동적 카탈로그 + 기업개요(WiseReport) + Open DART 기업개황
     load_dotenv(BASE_DIR / ".env", override=False)
@@ -1679,32 +1812,37 @@ def collect_all_sectors() -> dict[str, Any]:
     code_sector_tags, code_industry_name = build_dynamic_sector_catalog()
     enrich_cache: dict[str, dict[str, list[str]]] = {}
 
-    classified = classify_stocks_to_7_sectors(
-        passed_stocks,
+    classified_inst = classify_stocks_to_7_sectors(
+        passed_inst_stocks,
         code_sector_tags,
         code_industry_name,
         dart_api_key=dart_api_key,
         dart_corp_map=dart_corp_map,
         enrich_cache=enrich_cache,
-        stage_label="Step 4-5일연속",
+        stage_label="Step 4-기관5일연속",
+    )
+    classified_frgn = classify_stocks_to_7_sectors(
+        passed_frgn_stocks,
+        code_sector_tags,
+        code_industry_name,
+        dart_api_key=dart_api_key,
+        dart_corp_map=dart_corp_map,
+        enrich_cache=enrich_cache,
+        stage_label="Step 4-외국인5일연속",
     )
 
-    # Step 5-1: 7대 섹터에 분류된 모든 5일 연속 통과 종목 중복 제거 후 정밀 데이터 수집
-    total_sector_matched: dict[str, dict[str, int]] = {
-        m: {s: 0 for s in SECTOR_ORDER} for m in MARKET_ORDER
-    }
+    # Step 5-1: 7대 섹터에 분류된 모든 기관/외국인 5일 연속 통과 종목 중복 제거 후 정밀 데이터 수집
     unique_target_metas: dict[str, dict[str, Any]] = {}
 
-    for mkt in MARKET_ORDER:
-        for sector in SECTOR_ORDER:
-            raw_list = classified[mkt][sector]
-            total_sector_matched[mkt][sector] = len(raw_list)
-            for item in raw_list:
-                if item["code"] not in unique_target_metas:
-                    unique_target_metas[item["code"]] = item
+    for classified_map in (classified_inst, classified_frgn):
+        for mkt in MARKET_ORDER:
+            for sector in SECTOR_ORDER:
+                for item in classified_map[mkt][sector]:
+                    if item["code"] not in unique_target_metas:
+                        unique_target_metas[item["code"]] = item
 
     logger.info(
-        "[Step 5] 7대 섹터 매칭 %d개 고유 종목 정밀 수집 시작 (기관 누적 순매수·보유현황·평단가)...",
+        "[Step 5] 7대 섹터 매칭 %d개 고유 종목 정밀 수집 시작 (기관·외국인 누적 순매수·보유현황·평단가)...",
         len(unique_target_metas),
     )
 
@@ -1733,7 +1871,7 @@ def collect_all_sectors() -> dict[str, Any]:
     ]
 
     # Step 5-2 (추가): Step 2를 통과한 전 종목(시총 2,000억+ 보통주)을 7대 섹터로 신규 분류 후
-    #                 섹터별 '검색일 기준 기관 보유금액 상위 1~10위'를 Zero-Base로 산출
+    #                 섹터별 '기관 보유금액 TOP 1~10' 및 '외국인 보유금액 TOP 1~10'을 Zero-Base로 산출
     holding_sector_cands = classify_stocks_to_7_sectors(
         all_stocks,
         code_sector_tags,
@@ -1762,7 +1900,13 @@ def collect_all_sectors() -> dict[str, Any]:
             "inst_avg_price_20d": det["inst_avg_price_20d"],
             "inst_avg_gap_pct": det["inst_avg_gap_pct"],
             "inst_buy_days_20d": det["inst_buy_days_20d"],
+            "frgn_holding_eok": det["frgn_holding_eok"],
+            "frgn_holding_shares": det["frgn_holding_shares"],
             "frgn_holding_ratio": det["frgn_holding_ratio"],
+            "frgn_holding_source": det["frgn_holding_source"],
+            "frgn_avg_price_20d": det["frgn_avg_price_20d"],
+            "frgn_avg_gap_pct": det["frgn_avg_gap_pct"],
+            "frgn_buy_days_20d": det["frgn_buy_days_20d"],
         }
 
     missing_holding_metas: dict[str, dict[str, Any]] = {}
@@ -1775,16 +1919,17 @@ def collect_all_sectors() -> dict[str, Any]:
 
     if missing_holding_metas:
         logger.info(
-            "[Step 5] 섹터별 기관 보유금액 TOP 10 집계용 추가 %d개 종목 %d거래일 보유현황 수집 시작...",
+            "[Step 5] 섹터별 기관·외국인 보유금액 TOP 10 집계용 추가 %d개 종목 %d거래일 보유현황 수집 시작...",
             len(missing_holding_metas),
             INST_HOLDING_DAYS,
         )
         with ThreadPoolExecutor(max_workers=20) as executor:
             fmap = {
                 executor.submit(
-                    analyze_stock_inst_holding_fast,
+                    analyze_stock_holding_fast,
                     meta,
                     use_pykrx_flow,
+                    use_pykrx_cap,
                     pykrx_end_ymd,
                     today_ymd,
                 ): code
@@ -1798,20 +1943,25 @@ def collect_all_sectors() -> dict[str, Any]:
     markets_payload: dict[str, Any] = {}
     all_unique_streak: set[str] = set()
     all_unique_double: set[str] = set()
+    all_unique_frgn_streak: set[str] = set()
+    all_unique_frgn_double: set[str] = set()
 
     for mkt in MARKET_ORDER:
         m_cfg = MARKETS[mkt]
         sectors_payload: dict[str, Any] = {}
         m_unique_streak: set[str] = set()
         m_unique_double: set[str] = set()
+        m_unique_frgn_streak: set[str] = set()
+        m_unique_frgn_double: set[str] = set()
 
         for sector in SECTOR_ORDER:
-            enriched_items: list[dict[str, Any]] = []
-            for cand in classified[mkt][sector]:
+            # 1) 기관 5거래일+ 연속 순매수 TOP 10
+            enriched_inst_items: list[dict[str, Any]] = []
+            for cand in classified_inst[mkt][sector]:
                 det = detail_by_code.get(cand["code"])
-                if det is None:
+                if det is None or (det.get("consecutive_days") or 0) < MIN_CONSECUTIVE_DAYS:
                     continue
-                enriched_items.append(
+                enriched_inst_items.append(
                     {
                         **det,
                         "sector": sector,
@@ -1819,36 +1969,64 @@ def collect_all_sectors() -> dict[str, Any]:
                     }
                 )
 
-            # 다중 순위 정렬: (-inst_net_buy_amount, -market_cap) 순으로 정렬해 TOP 1~10 절삭
-            enriched_items.sort(
+            enriched_inst_items.sort(
                 key=lambda x: (
                     -(x.get("streak_net_buy_eok") or 0.0),
                     -(x.get("market_cap_eok") or 0.0),
                     -(x.get("consecutive_days") or 0),
                 )
             )
-            top10_stocks = [
+            top10_inst_stocks = [
                 {**it, "rank": idx}
-                for idx, it in enumerate(enriched_items[:MAX_CONSECUTIVE_TOP_N], start=1)
+                for idx, it in enumerate(enriched_inst_items[:MAX_CONSECUTIVE_TOP_N], start=1)
             ]
 
-            # 별도 집계: 섹터 내 Step 2 전체 종목 중 기관 보유평가금액(억 원) 내림차순 상위 1~10위
-            holding_candidates: list[dict[str, Any]] = []
-            for cand in holding_sector_cands[mkt][sector]:
-                hm = holding_metrics_by_code.get(cand["code"])
-                if hm is None:
+            # 2) 외국인 5거래일+ 연속 순매수 TOP 10
+            enriched_frgn_items: list[dict[str, Any]] = []
+            for cand in classified_frgn[mkt][sector]:
+                det = detail_by_code.get(cand["code"])
+                if det is None or (det.get("frgn_buy_consecutive_days") or 0) < MIN_CONSECUTIVE_DAYS:
                     continue
-                hold_eok = hm.get("inst_holding_eok")
-                if hold_eok is None or hold_eok <= 0:
-                    continue
-                holding_candidates.append(
+                enriched_frgn_items.append(
                     {
-                        **hm,
+                        **det,
                         "sector": sector,
                         "specialty": cand.get("specialty") or "",
                     }
                 )
-            holding_candidates.sort(
+
+            enriched_frgn_items.sort(
+                key=lambda x: (
+                    -(x.get("frgn_own_streak_net_buy_eok") or 0.0),
+                    -(x.get("market_cap_eok") or 0.0),
+                    -(x.get("frgn_buy_consecutive_days") or 0),
+                )
+            )
+            top10_frgn_stocks = [
+                {**it, "rank": idx}
+                for idx, it in enumerate(enriched_frgn_items[:MAX_CONSECUTIVE_TOP_N], start=1)
+            ]
+
+            # 3) 섹터 내 Step 2 전체 종목 중 기관 보유평가금액(억 원) 내림차순 상위 1~10위
+            inst_holding_candidates: list[dict[str, Any]] = []
+            frgn_holding_candidates: list[dict[str, Any]] = []
+            for cand in holding_sector_cands[mkt][sector]:
+                hm = holding_metrics_by_code.get(cand["code"])
+                if hm is None:
+                    continue
+                base_entry = {
+                    **hm,
+                    "sector": sector,
+                    "specialty": cand.get("specialty") or "",
+                }
+                inst_hold_eok = hm.get("inst_holding_eok")
+                if inst_hold_eok is not None and inst_hold_eok > 0:
+                    inst_holding_candidates.append(base_entry)
+                frgn_hold_eok = hm.get("frgn_holding_eok")
+                if frgn_hold_eok is not None and frgn_hold_eok > 0:
+                    frgn_holding_candidates.append(base_entry)
+
+            inst_holding_candidates.sort(
                 key=lambda x: (
                     -(x.get("inst_holding_eok") or 0.0),
                     -(x.get("market_cap_eok") or 0.0),
@@ -1856,41 +2034,71 @@ def collect_all_sectors() -> dict[str, Any]:
             )
             inst_holding_top10 = [
                 {**it, "rank": idx}
-                for idx, it in enumerate(holding_candidates[:MAX_CONSECUTIVE_TOP_N], start=1)
+                for idx, it in enumerate(inst_holding_candidates[:MAX_CONSECUTIVE_TOP_N], start=1)
             ]
 
-            double_buy_cnt = sum(1 for it in top10_stocks if it["is_double_buy_streak"])
-            for it in top10_stocks:
+            frgn_holding_candidates.sort(
+                key=lambda x: (
+                    -(x.get("frgn_holding_eok") or 0.0),
+                    -(x.get("market_cap_eok") or 0.0),
+                )
+            )
+            frgn_holding_top10 = [
+                {**it, "rank": idx}
+                for idx, it in enumerate(frgn_holding_candidates[:MAX_CONSECUTIVE_TOP_N], start=1)
+            ]
+
+            double_buy_cnt = sum(1 for it in top10_inst_stocks if it["is_double_buy_streak"])
+            for it in top10_inst_stocks:
                 m_unique_streak.add(it["code"])
                 all_unique_streak.add(it["code"])
                 if it["is_double_buy_streak"]:
                     m_unique_double.add(it["code"])
                     all_unique_double.add(it["code"])
 
-            total_matched = len(enriched_items)
+            frgn_double_buy_cnt = sum(1 for it in top10_frgn_stocks if it["is_frgn_double_buy_streak"])
+            for it in top10_frgn_stocks:
+                m_unique_frgn_streak.add(it["code"])
+                all_unique_frgn_streak.add(it["code"])
+                if it["is_frgn_double_buy_streak"]:
+                    m_unique_frgn_double.add(it["code"])
+                    all_unique_frgn_double.add(it["code"])
+
+            total_inst_matched = len(enriched_inst_items)
+            total_frgn_matched = len(enriched_frgn_items)
             sectors_payload[sector] = {
                 "total_tracked": len(listed_by_market[mkt]),
-                "consecutive_count": len(top10_stocks),
-                "consecutive_total_count": total_matched,
+                "consecutive_count": len(top10_inst_stocks),
+                "consecutive_total_count": total_inst_matched,
                 "max_display_rank": MAX_CONSECUTIVE_TOP_N,
                 "double_buy_count": double_buy_cnt,
-                "consecutive_stocks": top10_stocks,
-                "top_5d_stocks": top10_stocks,
-                "inst_holding_total_count": len(holding_candidates),
+                "consecutive_stocks": top10_inst_stocks,
+                "top_5d_stocks": top10_inst_stocks,
+                "inst_holding_total_count": len(inst_holding_candidates),
                 "inst_holding_top10": inst_holding_top10,
+                "frgn_consecutive_count": len(top10_frgn_stocks),
+                "frgn_consecutive_total_count": total_frgn_matched,
+                "frgn_double_buy_count": frgn_double_buy_cnt,
+                "frgn_consecutive_stocks": top10_frgn_stocks,
+                "frgn_holding_total_count": len(frgn_holding_candidates),
+                "frgn_holding_top10": frgn_holding_top10,
             }
             logger.info(
-                "[%s] 섹터 [%s]: 5일+ TOP %d종목 (전체 %d, 쌍끌이 %d) | 기관보유 TOP %d종목 (양수 %d)",
+                "[%s] 섹터 [%s]: 기관5일+ TOP %d(전체 %d, 🔥%d) | 외인5일+ TOP %d(전체 %d, 🔥%d) | 보유TOP10 기관 %d / 외인 %d",
                 mkt,
                 sector,
-                len(top10_stocks),
-                total_matched,
+                len(top10_inst_stocks),
+                total_inst_matched,
                 double_buy_cnt,
+                len(top10_frgn_stocks),
+                total_frgn_matched,
+                frgn_double_buy_cnt,
                 len(inst_holding_top10),
-                len(holding_candidates),
+                len(frgn_holding_top10),
             )
 
-        m_passed_total = sum(1 for x in passed_stocks if x["market"] == mkt)
+        m_passed_inst_total = sum(1 for x in passed_inst_stocks if x["market"] == mkt)
+        m_passed_frgn_total = sum(1 for x in passed_frgn_stocks if x["market"] == mkt)
         markets_payload[mkt] = {
             "key": mkt,
             "name": m_cfg["name"],
@@ -1901,9 +2109,12 @@ def collect_all_sectors() -> dict[str, Any]:
                 "total_listed": raw_listed_counts.get(mkt, 0),
                 "total_scanned": len(listed_by_market[mkt]),
                 "total_tracked": len(listed_by_market[mkt]),
-                "total_passed_5d_all": m_passed_total,
+                "total_passed_5d_all": m_passed_inst_total,
                 "total_consecutive_5d": len(m_unique_streak),
                 "total_double_buy": len(m_unique_double),
+                "frgn_total_passed_5d_all": m_passed_frgn_total,
+                "frgn_total_consecutive_5d": len(m_unique_frgn_streak),
+                "frgn_total_double_buy": len(m_unique_frgn_double),
             },
             "sector_order": list(SECTOR_ORDER),
             "sectors": sectors_payload,
@@ -1924,8 +2135,8 @@ def collect_all_sectors() -> dict[str, Any]:
         "min_market_cap_eok": int(MIN_MARKET_CAP_EOK),
         "max_display_rank": MAX_CONSECUTIVE_TOP_N,
         "inst_holding_days": INST_HOLDING_DAYS,
-        "rank_basis": "기관 순매수 금액순 (동률 시 시총순) TOP 10",
-        "filter_summary": "시총 2,000억 원 이상 · 기관 5거래일 연속 순매수 · 기관 순매수 금액순 (동률 시 시총순) TOP 10",
+        "rank_basis": "기관·외국인 각각 순매수 금액순 (동률 시 시총순) TOP 10",
+        "filter_summary": "시총 2,000억 원 이상 · 기관/외국인 5거래일 연속 순매수 · 순매수 금액순 (동률 시 시총순) TOP 10",
         "scan_mode": f"Zero-Base 전 종목 스캔 → 시총 2,000억+ 보통주 ({prefilter_source})",
         "market_order": list(MARKET_ORDER),
         "data_sources": {
@@ -1938,6 +2149,7 @@ def collect_all_sectors() -> dict[str, Any]:
             ),
             "classification": classification_src,
             "inst_holding": f"최근 {INST_HOLDING_DAYS}거래일 누적 기준 기관 순매수 잔고 추정치(현재가 평가 · KRX 기관 총보유잔고 비공개 보완)",
+            "frgn_holding": "최신 거래일 외국인 보유수량 × 현재가 평가금액(KRX 소진율 / 네이버 지분율 기준)",
             "avg_price": f"최근 {AVG_PRICE_DAYS}거래일 순매수 거래일 가중평균 단가(순매수대금합÷순매수량합)",
         },
         "summary": {
@@ -1946,9 +2158,12 @@ def collect_all_sectors() -> dict[str, Any]:
             "total_listed": sum(raw_listed_counts.values()),
             "total_scanned": len(all_stocks),
             "total_tracked": len(all_stocks),
-            "total_passed_5d_all": len(passed_stocks),
+            "total_passed_5d_all": len(passed_inst_stocks),
             "total_consecutive_5d": len(all_unique_streak),
             "total_double_buy": len(all_unique_double),
+            "frgn_total_passed_5d_all": len(passed_frgn_stocks),
+            "frgn_total_consecutive_5d": len(all_unique_frgn_streak),
+            "frgn_total_double_buy": len(all_unique_frgn_double),
         },
         "markets": markets_payload,
         # 기존 KOSDAQ 호환 필드 유지
@@ -1960,7 +2175,8 @@ def collect_all_sectors() -> dict[str, Any]:
         payload=payload,
         raw_listed_counts=raw_listed_counts,
         listed_by_market=listed_by_market,
-        passed_stocks=passed_stocks,
+        passed_inst_stocks=passed_inst_stocks,
+        passed_frgn_stocks=passed_frgn_stocks,
         prefilter_source=prefilter_source,
     )
     return payload
@@ -2099,8 +2315,12 @@ def fmt_supply_badge_html(is_double: bool, label: str) -> str:
     )
 
 
-def fmt_7d_trend_html(daily_trend: list[dict[str, Any]], price_change_7d_pct: float | None) -> str:
-    """이메일용 최근 7거래일 주가 변동률(%) + 기관 수급 HTML 컬러 블록([■ ■ ■ ■ ■ ■ ■])."""
+def fmt_7d_trend_html(
+    daily_trend: list[dict[str, Any]],
+    price_change_7d_pct: float | None,
+    investor: str = "inst",
+) -> str:
+    """이메일용 최근 7거래일 주가 변동률(%) + 기관 또는 외국인 수급 HTML 컬러 블록([■ ■ ■ ■ ■ ■ ■])."""
     if price_change_7d_pct is None:
         pct_html = '<span style="color:#64748b;font-size:11px;font-weight:600;">7일 주가 -</span>'
     else:
@@ -2111,17 +2331,19 @@ def fmt_7d_trend_html(daily_trend: list[dict[str, Any]], price_change_7d_pct: fl
             f"7일 {sign}{price_change_7d_pct:.1f}%</span>"
         )
 
+    is_frgn = investor == "frgn"
+    lbl = "외국인" if is_frgn else "기관"
     blocks: list[str] = []
     for d in daily_trend or []:
-        inst_eok = float(d.get("inst_net_buy_eok") or 0.0)
-        inst_vol = int(d.get("inst_vol") or 0)
-        if inst_vol > 0 or (inst_vol == 0 and inst_eok > 0):
+        eok = float(d.get("frgn_net_buy_eok" if is_frgn else "inst_net_buy_eok") or 0.0)
+        vol = int(d.get("frgn_vol" if is_frgn else "inst_vol") or 0)
+        if vol > 0 or (vol == 0 and eok > 0):
             color = "#dc2626"
-        elif inst_vol < 0 or (inst_vol == 0 and inst_eok < 0):
+        elif vol < 0 or (vol == 0 and eok < 0):
             color = "#2563eb"
         else:
             color = "#94a3b8"
-        tip = f"{d.get('date', '')} 기관 {inst_eok:+.1f}억"
+        tip = f"{d.get('date', '')} {lbl} {eok:+.1f}억"
         blocks.append(f'<span title="{tip}" style="color:{color};font-size:12px;line-height:1;">■</span>')
 
     blocks_html = (
@@ -2136,96 +2358,103 @@ def fmt_7d_trend_html(daily_trend: list[dict[str, Any]], price_change_7d_pct: fl
     return f'<div style="line-height:1.25;">{pct_html}{blocks_html}</div>'
 
 
-def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
-    updated_at = payload["updated_at"]
-    trade_date = payload["latest_trade_date"]
-    total_scanned = payload["summary"].get("total_scanned", payload["summary"].get("total_tracked", 0))
-    total_passed_all = payload["summary"].get("total_passed_5d_all", 0)
-    total_cnt = payload["summary"]["total_consecutive_5d"]
-    total_double = payload["summary"].get("total_double_buy", 0)
-
-    markets_map = payload.get("markets") or {
-        "KOSDAQ": {
-            "key": "KOSDAQ",
-            "name": "코스닥",
-            "label": "코스닥 (KOSDAQ)",
-            "summary": payload["summary"],
-            "sector_order": payload["sector_order"],
-            "sectors": payload["sectors"],
-        }
-    }
-    market_order = payload.get("market_order") or list(markets_map.keys())
+def _build_investor_market_sections_html(
+    markets_map: dict[str, Any],
+    market_order: list[str],
+    investor: str,
+) -> list[str]:
+    """기관('inst') 또는 외국인('frgn') 기준 7대 섹터 5일+ 연속 순매수 TOP 10 이메일 섹션 생성."""
+    is_frgn = investor == "frgn"
+    inv_name = "외국인" if is_frgn else "기관"
+    opp_name = "기관" if is_frgn else "외국인"
 
     market_theme = {
         "KOSDAQ": {
-            "banner_bg": "linear-gradient(135deg,#1e3a8a,#2563eb)",
-            "accent_border": "#3b82f6",
-            "tag_bg": "#dbeafe",
-            "tag_fg": "#1e40af",
-            "table_head": "#1e293b",
-            "section_no": "SECTION 1",
+            "banner_bg": (
+                "linear-gradient(135deg,#4c1d95,#7c3aed)"
+                if is_frgn
+                else "linear-gradient(135deg,#1e3a8a,#2563eb)"
+            ),
+            "accent_border": "#8b5cf6" if is_frgn else "#3b82f6",
+            "tag_bg": "#ede9fe" if is_frgn else "#dbeafe",
+            "tag_fg": "#5b21b6" if is_frgn else "#1e40af",
+            "table_head": "#3b0764" if is_frgn else "#1e293b",
+            "section_no": "SECTION 3" if is_frgn else "SECTION 1",
         },
         "KOSPI": {
-            "banner_bg": "linear-gradient(135deg,#064e3b,#0f766e)",
-            "accent_border": "#14b8a6",
-            "tag_bg": "#ccfbf1",
-            "tag_fg": "#115e59",
-            "table_head": "#134e4a",
-            "section_no": "SECTION 2",
+            "banner_bg": (
+                "linear-gradient(135deg,#7c2d12,#c2410c)"
+                if is_frgn
+                else "linear-gradient(135deg,#064e3b,#0f766e)"
+            ),
+            "accent_border": "#f97316" if is_frgn else "#14b8a6",
+            "tag_bg": "#ffedd5" if is_frgn else "#ccfbf1",
+            "tag_fg": "#9a3412" if is_frgn else "#115e59",
+            "table_head": "#431407" if is_frgn else "#134e4a",
+            "section_no": "SECTION 4" if is_frgn else "SECTION 2",
         },
     }
 
-    market_summary_chips: list[str] = []
-    market_sections: list[str] = []
-    holding_market_sections: list[str] = []
-
+    sections: list[str] = []
     for m_key in market_order:
         m_data = markets_map[m_key]
         m_label = m_data.get("label", m_key)
         m_sum = m_data.get("summary") or {}
         m_scanned = m_sum.get("total_scanned", m_sum.get("total_tracked", 0))
-        m_consec_cnt = m_sum.get("total_consecutive_5d", 0)
-        m_double_cnt = m_sum.get("total_double_buy", 0)
+        m_consec_cnt = m_sum.get("frgn_total_consecutive_5d" if is_frgn else "total_consecutive_5d", 0)
+        m_double_cnt = m_sum.get("frgn_total_double_buy" if is_frgn else "total_double_buy", 0)
         theme = market_theme.get(m_key, market_theme["KOSDAQ"])
-
-        market_summary_chips.append(
-            f'<span style="display:inline-block;margin-right:10px;margin-top:4px;padding:4px 10px;'
-            f'border-radius:999px;background:rgba(255,255,255,0.12);font-size:12px;color:#f8fafc;">'
-            f'<strong>{m_label}</strong>: 시총 2,000억+ {m_scanned:,}종목 스캔 · 7섹터 TOP10 '
-            f'<strong style="color:#fde047;">{m_consec_cnt}종목</strong> '
-            f'· 🔥 <strong style="color:#fca5a5;">{m_double_cnt}종목</strong></span>'
-        )
 
         sector_blocks: list[str] = []
         for sector in m_data["sector_order"]:
             sec = m_data["sectors"][sector]
-            consec = (sec.get("consecutive_stocks") or [])[:MAX_CONSECUTIVE_TOP_N]
-            db_cnt = sec.get("double_buy_count", 0)
-            total_consec = sec.get("consecutive_total_count", len(consec))
+            consec = (
+                sec.get("frgn_consecutive_stocks" if is_frgn else "consecutive_stocks") or []
+            )[:MAX_CONSECUTIVE_TOP_N]
+            db_cnt = sec.get("frgn_double_buy_count" if is_frgn else "double_buy_count", 0)
+            total_consec = sec.get(
+                "frgn_consecutive_total_count" if is_frgn else "consecutive_total_count",
+                len(consec),
+            )
 
             if consec:
-                badge_bg = "#dcfce7"
-                badge_fg = "#166534"
+                badge_bg = "#f3e8ff" if is_frgn else "#dcfce7"
+                badge_fg = "#6b21a8" if is_frgn else "#166534"
                 if total_consec > len(consec):
-                    badge_txt = f"기관 순매수 금액순 TOP {len(consec)} / 전체 {total_consec}종목 (쌍끌이 {db_cnt}종목)"
+                    badge_txt = f"{inv_name} 순매수 금액순 TOP {len(consec)} / 전체 {total_consec}종목 (쌍끌이 {db_cnt}종목)"
                 else:
-                    badge_txt = f"기관 순매수 금액순 1~{len(consec)}위 (쌍끌이 {db_cnt}종목)"
+                    badge_txt = f"{inv_name} 순매수 금액순 1~{len(consec)}위 (쌍끌이 {db_cnt}종목)"
 
                 rows_html: list[str] = []
                 for idx, row in enumerate(consec):
                     rank_num = int(row.get("rank") or (idx + 1))
-                    is_double = bool(row.get("is_double_buy_streak"))
-                    status_lbl = row.get("supply_status_streak") or "기관 단독"
+                    is_double = bool(
+                        row.get("is_frgn_double_buy_streak" if is_frgn else "is_double_buy_streak")
+                    )
+                    status_lbl = (
+                        row.get("frgn_supply_status_streak" if is_frgn else "supply_status_streak")
+                        or f"{inv_name} 단독"
+                    )
                     bg = "#fff7f7" if is_double else ("#ffffff" if idx % 2 == 0 else "#f8fafc")
 
-                    days_txt = f'<strong style="color:#dc2626;">{row["consecutive_days"]}일 연속</strong>'
-                    inst_amt = row["streak_net_buy_eok"]
-                    inst_vol = row["streak_net_buy_vol"]
-                    inst_color = "#dc2626" if inst_amt > 0 else ("#2563eb" if inst_amt < 0 else "#64748b")
+                    if is_frgn:
+                        pri_days = int(row.get("frgn_buy_consecutive_days") or max(0, int(row.get("frgn_consecutive_days") or 0)))
+                        pri_amt = row.get("frgn_own_streak_net_buy_eok", 0.0)
+                        pri_vol = row.get("frgn_own_streak_net_buy_vol", 0)
+                        opp_days = int(row.get("inst_consecutive_days", row.get("consecutive_days", 0)))
+                        opp_amt = row.get("inst_during_frgn_streak_net_buy_eok", 0.0)
+                        opp_vol = row.get("inst_during_frgn_streak_net_buy_vol", 0)
+                    else:
+                        pri_days = int(row.get("consecutive_days") or 0)
+                        pri_amt = row.get("streak_net_buy_eok", 0.0)
+                        pri_vol = row.get("streak_net_buy_vol", 0)
+                        opp_days = int(row.get("frgn_consecutive_days") or 0)
+                        opp_amt = row.get("frgn_streak_net_buy_eok", 0.0)
+                        opp_vol = row.get("frgn_streak_net_buy_vol", 0)
 
-                    frgn_amt = row["frgn_streak_net_buy_eok"]
-                    frgn_vol = row["frgn_streak_net_buy_vol"]
-                    frgn_color = "#dc2626" if frgn_amt > 0 else ("#2563eb" if frgn_amt < 0 else "#64748b")
+                    pri_days_txt = f'<strong style="color:#dc2626;">{pri_days}일 연속</strong>'
+                    pri_color = "#dc2626" if pri_amt > 0 else ("#2563eb" if pri_amt < 0 else "#64748b")
+                    opp_color = "#dc2626" if opp_amt > 0 else ("#2563eb" if opp_amt < 0 else "#64748b")
 
                     naver_url = f"https://finance.naver.com/item/main.naver?code={row['code']}"
                     specialty_txt = row.get("specialty") or ""
@@ -2249,6 +2478,8 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
                         row.get("frgn_avg_gap_pct"),
                         signed_amt=False,
                     )
+                    pri_holding_html = frgn_holding_html if is_frgn else inst_holding_html
+                    opp_holding_html = inst_holding_html if is_frgn else frgn_holding_html
 
                     rows_html.append(
                         f"""
@@ -2263,24 +2494,27 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
                           </td>
                           <td style="padding:8px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;font-weight:600;">{fmt_price(row['current_price'])}</td>
                           <td style="padding:8px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;color:#334155;font-weight:600;">{fmt_market_cap(row.get('market_cap_eok'))}</td>
-                          <td style="padding:8px 6px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{fmt_7d_trend_html(row.get('daily_trend', []), row.get('price_change_7d_pct'))}</td>
+                          <td style="padding:8px 6px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{fmt_7d_trend_html(row.get('daily_trend', []), row.get('price_change_7d_pct'), investor=investor)}</td>
                           <td style="padding:8px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">{fmt_target(row['target_price'], row['upside_pct'])}</td>
-                          <td style="padding:8px 7px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{days_txt}</td>
+                          <td style="padding:8px 7px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{pri_days_txt}</td>
                           <td style="padding:8px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;background:rgba(220,38,38,0.04);">
-                            <div style="font-weight:800;color:{inst_color};">{fmt_eok(inst_amt)}</div>
-                            <div style="font-size:10.5px;color:#64748b;">{fmt_vol(inst_vol)}</div>
+                            <div style="font-weight:800;color:{pri_color};">{fmt_eok(pri_amt)}</div>
+                            <div style="font-size:10.5px;color:#64748b;">{fmt_vol(pri_vol)}</div>
                           </td>
-                          <td style="padding:8px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">{inst_holding_html}</td>
-                          <td style="padding:8px 7px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{fmt_frgn_days_html(row['frgn_consecutive_days'])}</td>
+                          <td style="padding:8px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">{pri_holding_html}</td>
+                          <td style="padding:8px 7px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{fmt_frgn_days_html(opp_days)}</td>
                           <td style="padding:8px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">
-                            <div style="font-weight:700;color:{frgn_color};">{fmt_eok(frgn_amt)}</div>
-                            <div style="font-size:10.5px;color:#64748b;">{fmt_vol(frgn_vol)}</div>
+                            <div style="font-weight:700;color:{opp_color};">{fmt_eok(opp_amt)}</div>
+                            <div style="font-size:10.5px;color:#64748b;">{fmt_vol(opp_vol)}</div>
                           </td>
-                          <td style="padding:8px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">{frgn_holding_html}</td>
+                          <td style="padding:8px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">{opp_holding_html}</td>
                           <td style="padding:8px 7px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">{fmt_supply_badge_html(is_double, status_lbl)}</td>
                         </tr>
                         """
                     )
+
+                pri_hold_sub = "금액·비율·20일평단" if is_frgn else f"{INST_HOLDING_DAYS}일추정·20일평단"
+                opp_hold_sub = f"{INST_HOLDING_DAYS}일추정·20일평단" if is_frgn else "금액·비율·20일평단"
 
                 table_body_html = f"""
                   <div style="overflow-x:auto;">
@@ -2291,14 +2525,14 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
                           <th style="padding:9px 8px;text-align:left;white-space:nowrap;">종목명(코드)</th>
                           <th style="padding:9px 8px;text-align:right;white-space:nowrap;">현재가</th>
                           <th style="padding:9px 8px;text-align:right;white-space:nowrap;">시총</th>
-                          <th style="padding:9px 6px;text-align:center;white-space:nowrap;">최근 7일 추세</th>
+                          <th style="padding:9px 6px;text-align:center;white-space:nowrap;">최근 7일 추세({inv_name})</th>
                           <th style="padding:9px 8px;text-align:right;white-space:nowrap;">목표주가(괴리율)</th>
-                          <th style="padding:9px 7px;text-align:center;white-space:nowrap;">기관 연속</th>
-                          <th style="padding:9px 8px;text-align:right;white-space:nowrap;color:#fde047;">기관 누적(연속기간) ▼</th>
-                          <th style="padding:9px 8px;text-align:right;white-space:nowrap;">기관 보유<br><span style="font-weight:400;font-size:10px;color:#cbd5e1;">{INST_HOLDING_DAYS}일추정·20일평단</span></th>
-                          <th style="padding:9px 7px;text-align:center;white-space:nowrap;">외국인 연속</th>
-                          <th style="padding:9px 8px;text-align:right;white-space:nowrap;">외국인 누적(연속기간)</th>
-                          <th style="padding:9px 8px;text-align:right;white-space:nowrap;">외국인 보유<br><span style="font-weight:400;font-size:10px;color:#cbd5e1;">금액·비율·20일평단</span></th>
+                          <th style="padding:9px 7px;text-align:center;white-space:nowrap;">{inv_name} 연속</th>
+                          <th style="padding:9px 8px;text-align:right;white-space:nowrap;color:#fde047;">{inv_name} 누적(연속기간) ▼</th>
+                          <th style="padding:9px 8px;text-align:right;white-space:nowrap;">{inv_name} 보유<br><span style="font-weight:400;font-size:10px;color:#cbd5e1;">{pri_hold_sub}</span></th>
+                          <th style="padding:9px 7px;text-align:center;white-space:nowrap;">{opp_name} 연속</th>
+                          <th style="padding:9px 8px;text-align:right;white-space:nowrap;">{opp_name} 누적(연속기간)</th>
+                          <th style="padding:9px 8px;text-align:right;white-space:nowrap;">{opp_name} 보유<br><span style="font-weight:400;font-size:10px;color:#cbd5e1;">{opp_hold_sub}</span></th>
                           <th style="padding:9px 7px;text-align:center;white-space:nowrap;">수급 상태</th>
                         </tr>
                       </thead>
@@ -2311,11 +2545,11 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
             else:
                 badge_bg = "#f1f5f9"
                 badge_fg = "#475569"
-                badge_txt = "시총 2,000억+ · 5일+ 연속 종목 없음"
+                badge_txt = f"시총 2,000억+ · {inv_name} 5일+ 연속 종목 없음"
                 table_body_html = (
                     '<div style="padding:14px 16px;border:1px solid #e2e8f0;border-radius:8px;'
                     'background:#f8fafc;color:#64748b;font-size:12px;">'
-                    "해당 섹터에서 기준 거래일 현재 시가총액 2,000억 원 이상 · 기관 5거래일 이상 연속 순매수 조건을 충족한 종목이 없습니다.</div>"
+                    f"해당 섹터에서 기준 거래일 현재 시가총액 2,000억 원 이상 · {inv_name} 5거래일 이상 연속 순매수 조건을 충족한 종목이 없습니다.</div>"
                 )
 
             sector_blocks.append(
@@ -2331,12 +2565,12 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
                 """
             )
 
-        market_sections.append(
+        sections.append(
             f"""
             <div style="margin-bottom:34px;border:1px solid #cbd5e1;border-top:4px solid {theme['accent_border']};border-radius:10px;overflow:hidden;">
               <div style="background:{theme['banner_bg']};padding:14px 18px;color:#ffffff;">
-                <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#cbd5e1;">{theme['section_no']} · {m_key} · 시총 2,000억+ · 기관 순매수 금액순 TOP 10</div>
-                <div style="font-size:19px;font-weight:800;margin-top:2px;">{m_label} 7대 섹터 기관 5일+ 연속 순매수 (기관 순매수 금액순 TOP 10)</div>
+                <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#cbd5e1;">{theme['section_no']} · {m_key} · 시총 2,000억+ · {inv_name} 순매수 금액순 TOP 10</div>
+                <div style="font-size:19px;font-weight:800;margin-top:2px;">{m_label} 7대 섹터 {inv_name} 5일+ 연속 순매수 ({inv_name} 순매수 금액순 TOP 10)</div>
                 <div style="font-size:12.5px;color:#e2e8f0;margin-top:4px;">
                   시총 2,000억 원 이상 {m_scanned:,}종목 스캔 &nbsp;|&nbsp;
                   7대 섹터 TOP10 선정: <strong style="color:#fde047;">{m_consec_cnt}종목</strong> &nbsp;|&nbsp;
@@ -2350,26 +2584,86 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
             """
         )
 
-        # 하단 별도 섹션용: 시장·섹터별 기관 보유금액 TOP 10 CSS 가로 막대 바 블록
+    return sections
+
+
+def _build_holding_overview_html(
+    markets_map: dict[str, Any],
+    market_order: list[str],
+    investor: str,
+    section_no: int,
+) -> str:
+    """기관('inst') 또는 외국인('frgn') 보유금액 TOP 1~10 가로 막대 바 섹션 생성."""
+    is_frgn = investor == "frgn"
+    inv_name = "외국인" if is_frgn else "기관"
+    eng_title = "FOREIGN HOLDING AMOUNT TOP 10 CHART" if is_frgn else "INSTITUTIONAL HOLDING AMOUNT TOP 10 CHART"
+    top_border = "#8b5cf6" if is_frgn else "#6366f1"
+    banner_bg = (
+        "linear-gradient(135deg,#3b0764,#6d28d9)"
+        if is_frgn
+        else "linear-gradient(135deg,#1e1b4b,#4338ca)"
+    )
+    subtitle_desc = (
+        "시총 2,000억 원 이상 섹터 전체 종목 대상 (5일 연속 여부 무관) · 최신 거래일 외국인 보유수량 × 현재가 평가금액(지분율 기준)"
+        if is_frgn
+        else f"시총 2,000억 원 이상 섹터 전체 종목 대상 (5일 연속 여부 무관) · 기준 거래일 최근 {INST_HOLDING_DAYS}거래일 누적 기준 기관 순매수 추정 평가금액"
+    )
+    bar_col_head = (
+        "외국인 보유평가금액 분포 (최신 지분율 기준)"
+        if is_frgn
+        else f"기관 보유금액 분포 (최근 {INST_HOLDING_DAYS}거래일 누적 기준)"
+    )
+    ratio_col_head = "보유금액 / 지분율" if is_frgn else "보유금액 / 시총비율"
+    opp_col_head = f"기관 {INST_HOLDING_DAYS}일비율" if is_frgn else "외인 지분율"
+
+    market_theme = {
+        "KOSDAQ": {
+            "accent_border": "#8b5cf6" if is_frgn else "#3b82f6",
+            "tag_bg": "#ede9fe" if is_frgn else "#dbeafe",
+            "tag_fg": "#5b21b6" if is_frgn else "#1e40af",
+            "bar_primary": "#7c3aed" if is_frgn else "#2563eb",
+            "bar_top3": "#db2777" if is_frgn else "#dc2626",
+        },
+        "KOSPI": {
+            "accent_border": "#f97316" if is_frgn else "#14b8a6",
+            "tag_bg": "#ffedd5" if is_frgn else "#ccfbf1",
+            "tag_fg": "#9a3412" if is_frgn else "#115e59",
+            "bar_primary": "#ea580c" if is_frgn else "#0d9488",
+            "bar_top3": "#c2410c" if is_frgn else "#0f766e",
+        },
+    }
+
+    holding_market_sections: list[str] = []
+    for m_key in market_order:
+        m_data = markets_map[m_key]
+        m_label = m_data.get("label", m_key)
+        theme = market_theme.get(m_key, market_theme["KOSDAQ"])
         holding_sector_blocks: list[str] = []
-        bar_primary = "#2563eb" if m_key == "KOSDAQ" else "#0d9488"
-        bar_top3 = "#dc2626" if m_key == "KOSDAQ" else "#0f766e"
+
         for sector in m_data["sector_order"]:
             sec = m_data["sectors"][sector]
-            h_list = (sec.get("inst_holding_top10") or [])[:MAX_CONSECUTIVE_TOP_N]
+            h_list = (
+                sec.get("frgn_holding_top10" if is_frgn else "inst_holding_top10") or []
+            )[:MAX_CONSECUTIVE_TOP_N]
             if not h_list:
                 continue
-            max_hold = max(float(it.get("inst_holding_eok") or 0.0) for it in h_list) or 1.0
+            hold_key = "frgn_holding_eok" if is_frgn else "inst_holding_eok"
+            ratio_key = "frgn_holding_ratio" if is_frgn else "inst_holding_ratio"
+            avg_key = "frgn_avg_price_20d" if is_frgn else "inst_avg_price_20d"
+            gap_key = "frgn_avg_gap_pct" if is_frgn else "inst_avg_gap_pct"
+            opp_ratio_key = "inst_holding_ratio" if is_frgn else "frgn_holding_ratio"
+
+            max_hold = max(float(it.get(hold_key) or 0.0) for it in h_list) or 1.0
             h_rows_html: list[str] = []
             for idx, item in enumerate(h_list):
                 rk = int(item.get("rank") or (idx + 1))
-                hold_eok = float(item.get("inst_holding_eok") or 0.0)
-                hold_ratio = item.get("inst_holding_ratio")
+                hold_eok = float(item.get(hold_key) or 0.0)
+                hold_ratio = item.get(ratio_key)
                 ratio_str = f"{hold_ratio:.2f}%" if hold_ratio is not None else "-"
                 bar_pct = max(4.0, min(100.0, (hold_eok / max_hold) * 100.0))
-                bar_col = bar_top3 if rk <= 3 else bar_primary
-                avg_p = item.get("inst_avg_price_20d")
-                avg_g = item.get("inst_avg_gap_pct")
+                bar_col = theme["bar_top3"] if rk <= 3 else theme["bar_primary"]
+                avg_p = item.get(avg_key)
+                avg_g = item.get(gap_key)
                 if avg_p is not None:
                     if avg_g is not None:
                         g_sign = "+" if avg_g > 0 else ""
@@ -2379,8 +2673,12 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
                         avg_html = f"{avg_p:,}원"
                 else:
                     avg_html = '<span style="color:#94a3b8;">-</span>'
-                frgn_r = item.get("frgn_holding_ratio")
-                frgn_str = f"{frgn_r:.2f}%" if frgn_r is not None else "-"
+                opp_r = item.get(opp_ratio_key)
+                if opp_r is not None:
+                    opp_sign = "+" if (is_frgn and opp_r > 0) else ""
+                    opp_str = f"{opp_sign}{opp_r:.2f}%"
+                else:
+                    opp_str = "-"
                 naver_url = f"https://finance.naver.com/item/main.naver?code={item['code']}"
                 row_bg = "#ffffff" if idx % 2 == 0 else "#f8fafc"
                 hold_str = f"{hold_eok:,.0f}억" if hold_eok >= 1000 else f"{hold_eok:,.1f}억"
@@ -2403,7 +2701,7 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
                       </td>
                       <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;color:#334155;">{fmt_market_cap(item.get('market_cap_eok'))}</td>
                       <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">{avg_html}</td>
-                      <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;color:#475569;">{frgn_str}</td>
+                      <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;color:#475569;">{opp_str}</td>
                     </tr>
                     """
                 )
@@ -2413,7 +2711,7 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
                 <div style="margin-bottom:20px;">
                   <div style="margin-bottom:6px;">
                     <span style="display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;background:{theme['tag_bg']};color:{theme['tag_fg']};margin-right:6px;">{m_data['name']}</span>
-                    <span style="font-size:14.5px;font-weight:700;color:#0f172a;">📊 {sector} · 기관 보유금액 상위 1~{len(h_list)}위</span>
+                    <span style="font-size:14.5px;font-weight:700;color:#0f172a;">📊 {sector} · {inv_name} 보유금액 상위 1~{len(h_list)}위</span>
                   </div>
                   <div style="overflow-x:auto;">
                     <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #cbd5e1;font-size:11px;">
@@ -2421,11 +2719,11 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
                         <tr style="background:#334155;color:#f8fafc;">
                           <th style="padding:7px 6px;text-align:center;width:48px;">순위</th>
                           <th style="padding:7px 8px;text-align:left;">종목명(코드)</th>
-                          <th style="padding:7px 8px;text-align:left;">기관 보유금액 분포 (최근 {INST_HOLDING_DAYS}거래일 누적 기준)</th>
-                          <th style="padding:7px 8px;text-align:right;">보유금액 / 시총비율</th>
+                          <th style="padding:7px 8px;text-align:left;">{bar_col_head}</th>
+                          <th style="padding:7px 8px;text-align:right;">{ratio_col_head}</th>
                           <th style="padding:7px 8px;text-align:right;">시총</th>
                           <th style="padding:7px 8px;text-align:right;">20일 평단가(수익률)</th>
-                          <th style="padding:7px 8px;text-align:right;">외인 지분율</th>
+                          <th style="padding:7px 8px;text-align:right;">{opp_col_head}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2442,31 +2740,76 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
                 f"""
                 <div style="margin-bottom:24px;">
                   <div style="font-size:15.5px;font-weight:800;color:#0f172a;padding:8px 12px;background:#f1f5f9;border-left:4px solid {theme['accent_border']};border-radius:4px;margin-bottom:14px;">
-                    {m_label} 7대 섹터 기관 보유금액 TOP 10
+                    {m_label} 7대 섹터 {inv_name} 보유금액 TOP 10
                   </div>
                   {''.join(holding_sector_blocks)}
                 </div>
                 """
             )
 
-    holding_overview_html = (
-        f"""
-        <div style="margin-bottom:30px;border:1px solid #cbd5e1;border-top:4px solid #6366f1;border-radius:10px;overflow:hidden;">
-          <div style="background:linear-gradient(135deg,#1e1b4b,#4338ca);padding:14px 18px;color:#ffffff;">
-            <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#c7d2fe;">SECTION 3 · INSTITUTIONAL HOLDING AMOUNT TOP 10 CHART</div>
-            <div style="font-size:19px;font-weight:800;margin-top:2px;">코스닥 · 코스피 7대 섹터별 기관 보유금액 상위 1~10위</div>
-            <div style="font-size:12px;color:#e0e7ff;margin-top:4px;">
-              시총 2,000억 원 이상 섹터 전체 종목 대상 (5일 연속 여부 무관) · 기준 거래일 최근 {INST_HOLDING_DAYS}거래일 누적 기준 기관 순매수 추정 평가금액
-            </div>
+    if not holding_market_sections:
+        return ""
+
+    return f"""
+        <div style="margin-bottom:30px;border:1px solid #cbd5e1;border-top:4px solid {top_border};border-radius:10px;overflow:hidden;">
+          <div style="background:{banner_bg};padding:14px 18px;color:#ffffff;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#e9d5ff;">SECTION {section_no} · {eng_title}</div>
+            <div style="font-size:19px;font-weight:800;margin-top:2px;">코스닥 · 코스피 7대 섹터별 {inv_name} 보유금액 상위 1~10위</div>
+            <div style="font-size:12px;color:#e0e7ff;margin-top:4px;">{subtitle_desc}</div>
           </div>
           <div style="padding:18px 18px 6px;background:#ffffff;">
             {''.join(holding_market_sections)}
           </div>
         </div>
-        """
-        if holding_market_sections
-        else ""
-    )
+    """
+
+
+def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
+    updated_at = payload["updated_at"]
+    trade_date = payload["latest_trade_date"]
+    total_scanned = payload["summary"].get("total_scanned", payload["summary"].get("total_tracked", 0))
+    total_passed_inst = payload["summary"].get("total_passed_5d_all", 0)
+    total_cnt_inst = payload["summary"].get("total_consecutive_5d", 0)
+    total_double_inst = payload["summary"].get("total_double_buy", 0)
+    total_passed_frgn = payload["summary"].get("frgn_total_passed_5d_all", 0)
+    total_cnt_frgn = payload["summary"].get("frgn_total_consecutive_5d", 0)
+    total_double_frgn = payload["summary"].get("frgn_total_double_buy", 0)
+
+    markets_map = payload.get("markets") or {
+        "KOSDAQ": {
+            "key": "KOSDAQ",
+            "name": "코스닥",
+            "label": "코스닥 (KOSDAQ)",
+            "summary": payload["summary"],
+            "sector_order": payload["sector_order"],
+            "sectors": payload["sectors"],
+        }
+    }
+    market_order = payload.get("market_order") or list(markets_map.keys())
+
+    market_summary_chips: list[str] = []
+    for m_key in market_order:
+        m_data = markets_map[m_key]
+        m_label = m_data.get("label", m_key)
+        m_sum = m_data.get("summary") or {}
+        m_scanned = m_sum.get("total_scanned", m_sum.get("total_tracked", 0))
+        m_inst_cnt = m_sum.get("total_consecutive_5d", 0)
+        m_inst_db = m_sum.get("total_double_buy", 0)
+        m_frgn_cnt = m_sum.get("frgn_total_consecutive_5d", 0)
+        m_frgn_db = m_sum.get("frgn_total_double_buy", 0)
+
+        market_summary_chips.append(
+            f'<span style="display:inline-block;margin-right:10px;margin-top:4px;padding:4px 10px;'
+            f'border-radius:999px;background:rgba(255,255,255,0.12);font-size:12px;color:#f8fafc;">'
+            f'<strong>{m_label}</strong>({m_scanned:,}종목): '
+            f'🏛️기관 <strong style="color:#fde047;">{m_inst_cnt}</strong>(🔥{m_inst_db}) · '
+            f'🌐외국인 <strong style="color:#c4b5fd;">{m_frgn_cnt}</strong>(🔥{m_frgn_db})</span>'
+        )
+
+    inst_market_sections = _build_investor_market_sections_html(markets_map, market_order, "inst")
+    frgn_market_sections = _build_investor_market_sections_html(markets_map, market_order, "frgn")
+    inst_holding_overview_html = _build_holding_overview_html(markets_map, market_order, "inst", section_no=5)
+    frgn_holding_overview_html = _build_holding_overview_html(markets_map, market_order, "frgn", section_no=6)
 
     return f"""<!DOCTYPE html>
 <html lang="ko">
@@ -2474,15 +2817,15 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
 <body style="margin:0;padding:20px;background:#f1f5f9;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:#0f172a;">
   <div style="max-width:1380px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">
     <div style="background:linear-gradient(135deg,#0f172a,#1e3a8a);padding:24px 28px;color:#ffffff;">
-      <div style="font-size:12px;letter-spacing:0.06em;color:#93c5fd;font-weight:600;">KOSDAQ &amp; KOSPI FULL-MARKET SCAN · INSTITUTIONAL FLOW TOP 10 REPORT</div>
+      <div style="font-size:12px;letter-spacing:0.06em;color:#93c5fd;font-weight:600;">KOSDAQ &amp; KOSPI FULL-MARKET SCAN · INSTITUTIONAL &amp; FOREIGN FLOW TOP 10 REPORT</div>
       <h1 style="margin:6px 0 8px;font-size:22px;line-height:1.3;">코스닥 · 코스피 7대 섹터 기관·외국인 수급 리포트</h1>
-      <div style="font-size:12.5px;color:#fde047;font-weight:700;margin-bottom:6px;">[시총 2,000억 원 이상 · 기관 5거래일 연속 순매수 · 기관 순매수 금액순 (동률 시 시총순) TOP 10]</div>
-      <div style="font-size:13px;color:#cbd5e1;">
+      <div style="font-size:12.5px;color:#fde047;font-weight:700;margin-bottom:6px;">[시총 2,000억 원 이상 · 기관 &amp; 외국인 각각 5거래일 연속 순매수 · 순매수 금액순 (동률 시 시총순) TOP 10]</div>
+      <div style="font-size:13px;color:#cbd5e1;line-height:1.6;">
         기준 거래일: <strong>{trade_date}</strong> &nbsp;|&nbsp;
-        시총 2,000억+ 스캔: <strong>{total_scanned:,}종목</strong> (5일+ 연속 {total_passed_all}종목) &nbsp;|&nbsp;
-        7섹터 TOP10: <strong style="color:#fde047;">{total_cnt}종목</strong> &nbsp;|&nbsp;
-        쌍끌이: <strong style="color:#fca5a5;">🔥 {total_double}종목</strong> &nbsp;|&nbsp;
-        갱신: {updated_at} KST
+        시총 2,000억+ 스캔: <strong>{total_scanned:,}종목</strong> &nbsp;|&nbsp;
+        갱신: {updated_at} KST<br>
+        🏛️ <strong>기관 기준</strong>: 5일+ 연속 {total_passed_inst}종목 → 7섹터 TOP10 <strong style="color:#fde047;">{total_cnt_inst}종목</strong> (🔥 {total_double_inst}종목) &nbsp;|&nbsp;
+        🌐 <strong>외국인 기준</strong>: 5일+ 연속 {total_passed_frgn}종목 → 7섹터 TOP10 <strong style="color:#c4b5fd;">{total_cnt_frgn}종목</strong> (🔥 {total_double_frgn}종목)
       </div>
       <div style="margin-top:8px;">
         {''.join(market_summary_chips)}
@@ -2491,24 +2834,35 @@ def build_email_html(payload: dict[str, Any], dashboard_url: str) -> str:
 
     <div style="padding:22px 24px;">
       <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:14px 16px;margin-bottom:24px;font-size:13px;color:#1e3a8a;">
-        <strong>📊 고정 대시보드 바로가기 (시총 2,000억+ · 기관 순매수 금액순 TOP 10):</strong><br>
+        <strong>📊 고정 대시보드 바로가기 (기관 기준 / 외국인 기준 원클릭 전환 지원):</strong><br>
         <a href="{dashboard_url}" style="color:#1d4ed8;font-weight:700;word-break:break-all;">{dashboard_url}</a>
         <div style="margin-top:8px;">
-          <a href="{dashboard_url}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:700;font-size:12px;padding:8px 14px;border-radius:6px;">웹 대시보드 열기 →</a>
+          <a href="{dashboard_url}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:700;font-size:12px;padding:8px 14px;border-radius:6px;margin-right:8px;">🏛️ 기관 기준 대시보드 →</a>
+          <a href="{dashboard_url}#foreign" style="display:inline-block;background:#6d28d9;color:#ffffff;text-decoration:none;font-weight:700;font-size:12px;padding:8px 14px;border-radius:6px;">🌐 외국인 기준 대시보드 →</a>
         </div>
       </div>
 
-      {''.join(market_sections)}
+      <div style="margin:0 0 14px;padding:10px 14px;background:#eff6ff;border-left:4px solid #2563eb;border-radius:6px;font-size:15px;font-weight:800;color:#1e3a8a;">
+        PART 1. 🏛️ 기관 5거래일+ 연속 순매수 TOP 10 (기관 순매수 금액순)
+      </div>
+      {''.join(inst_market_sections)}
 
-      {holding_overview_html}
+      <div style="margin:10px 0 14px;padding:10px 14px;background:#f5f3ff;border-left:4px solid #7c3aed;border-radius:6px;font-size:15px;font-weight:800;color:#4c1d95;">
+        PART 2. 🌐 외국인 5거래일+ 연속 순매수 TOP 10 (외국인 순매수 금액순)
+      </div>
+      {''.join(frgn_market_sections)}
+
+      {inst_holding_overview_html}
+
+      {frgn_holding_overview_html}
 
       <div style="margin-top:20px;padding-top:14px;border-top:1px solid #e2e8f0;font-size:11.5px;color:#64748b;line-height:1.65;">
-        • <strong>필터 및 순위 기준</strong>: 코스닥·코스피 상장 보통주 중 <strong>시가총액 2,000억 원 이상</strong> 종목을 1차 사전 필터링(스팩·리츠·우선주 제외)한 뒤, <strong>기관 5거래일 이상 연속 순매수</strong> 종목을 7대 섹터로 자동 분류해 <strong>기관 누적 순매수 금액순(동률 시 시가총액순) 상위 1~10위</strong>를 출력합니다.<br>
-        • 수급 표기 기준: <span style="color:#dc2626;font-weight:600;">빨간색 = 순매수</span> / <span style="color:#2563eb;font-weight:600;">파란색 = 순매도</span> · 🔥 쌍끌이 = 동일 기간 기관과 외국인이 모두 순매수<br>
+        • <strong>필터 및 순위 기준</strong>: 코스닥·코스피 상장 보통주 중 <strong>시가총액 2,000억 원 이상</strong> 종목을 1차 사전 필터링(스팩·리츠·우선주 제외)한 뒤, <strong>기관 5거래일 이상 연속 순매수</strong> 및 <strong>외국인 5거래일 이상 연속 순매수</strong> 종목을 각각 7대 섹터로 자동 분류해 <strong>각 주체 누적 순매수 금액순(동률 시 시가총액순) 상위 1~10위</strong>를 출력합니다.<br>
+        • 수급 표기 기준: <span style="color:#dc2626;font-weight:600;">빨간색 = 순매수</span> / <span style="color:#2563eb;font-weight:600;">파란색 = 순매도</span> · 🔥 쌍끌이 = 동일 연속 기간 기관과 외국인이 모두 순매수<br>
         • 기관 보유({INST_HOLDING_DAYS}일추정): KRX는 기관 총보유잔고를 비공개하므로 <strong>최근 {INST_HOLDING_DAYS}거래일 누적 기준 기관 순매수 수량 × 현재가</strong> 추정 잔고(시총 대비 %)를 표기합니다. 음수(-)는 {INST_HOLDING_DAYS}거래일 누적 순매도 우위를 의미합니다.<br>
         • 외국인 보유: 최신 거래일 외국인 보유수량 × 현재가 평가금액(억 원) 및 외국인 지분율(%) 기준입니다.<br>
         • 20일 추정 평단가: 최근 {AVG_PRICE_DAYS}거래일 중 순매수 거래일의 <strong>순매수 거래대금 총합 ÷ 순매수 거래량 총합</strong>이며, 괄호(%)는 평단가 대비 수익률((현재가−평단가)÷평단가×100, 수익 시 빨간색 / 손실 시 파란색)입니다.<br>
-        • 최근 7일 추세: 7거래일 주가 변동률(%) 및 과거→최신 7거래일 기관 수급 블록(<span style="color:#dc2626;">■</span> 순매수 / <span style="color:#2563eb;">■</span> 순매도)<br>
+        • 최근 7일 추세: 7거래일 주가 변동률(%) 및 과거→최신 7거래일 해당 주체(기관/외국인) 수급 블록(<span style="color:#dc2626;">■</span> 순매수 / <span style="color:#2563eb;">■</span> 순매도)<br>
         • 데이터 출처: {payload['data_sources']['flow']} / {payload['data_sources']['market_cap_foreign']} / {payload['data_sources']['classification']} / {payload['data_sources']['consensus']}<br>
         • 본 리포트는 투자 참고용 자동 집계 자료이며, 최종 투자 판단의 책임은 본인에게 있습니다.
       </div>
@@ -2538,10 +2892,14 @@ def send_gmail_report(payload: dict[str, Any]) -> None:
     kq_db = kq_sum.get("total_double_buy", 0)
     ks_cnt = ks_sum.get("total_consecutive_5d", 0)
     ks_db = ks_sum.get("total_double_buy", 0)
+    kq_f_cnt = kq_sum.get("frgn_total_consecutive_5d", 0)
+    kq_f_db = kq_sum.get("frgn_total_double_buy", 0)
+    ks_f_cnt = ks_sum.get("frgn_total_consecutive_5d", 0)
+    ks_f_db = ks_sum.get("frgn_total_double_buy", 0)
 
     subject = (
-        f"[코스닥·코스피 수급 TOP10] {trade_date} | 시총2천억+ "
-        f"코스닥 {kq_cnt}종목(🔥{kq_db}) · 코스피 {ks_cnt}종목(🔥{ks_db})"
+        f"[코스닥·코스피 기관·외국인 수급 TOP10] {trade_date} | "
+        f"기관(닥{kq_cnt}·피{ks_cnt}) · 외인(닥{kq_f_cnt}·피{ks_f_cnt})"
     )
 
     msg = MIMEMultipart("alternative")
@@ -2551,11 +2909,14 @@ def send_gmail_report(payload: dict[str, Any]) -> None:
 
     plain_text = (
         f"코스닥·코스피 7대 섹터 기관·외국인 수급 리포트 ({trade_date})\n"
-        f"[시총 2,000억 원 이상 · 기관 5거래일 연속 순매수 · 기관 순매수 금액순 (동률 시 시총순) TOP 10]\n"
-        f"- 시총 2,000억+ 스캔: {payload['summary'].get('total_scanned', 0):,}종목 중 5일+ 연속 {payload['summary'].get('total_passed_5d_all', 0)}종목\n"
-        f"- 코스닥(KOSDAQ): 7섹터 TOP10 {kq_cnt}종목 (쌍끌이 {kq_db}종목)\n"
-        f"- 코스피(KOSPI): 7섹터 TOP10 {ks_cnt}종목 (쌍끌이 {ks_db}종목)\n"
-        f"대시보드: {dashboard_url}\n"
+        f"[시총 2,000억 원 이상 · 기관/외국인 각각 5거래일 연속 순매수 · 순매수 금액순 (동률 시 시총순) TOP 10]\n"
+        f"- 시총 2,000억+ 스캔: {payload['summary'].get('total_scanned', 0):,}종목\n"
+        f"- [기관 기준] 5일+ 연속 {payload['summary'].get('total_passed_5d_all', 0)}종목 | "
+        f"코스닥 {kq_cnt}종목(🔥{kq_db}) · 코스피 {ks_cnt}종목(🔥{ks_db})\n"
+        f"- [외국인 기준] 5일+ 연속 {payload['summary'].get('frgn_total_passed_5d_all', 0)}종목 | "
+        f"코스닥 {kq_f_cnt}종목(🔥{kq_f_db}) · 코스피 {ks_f_cnt}종목(🔥{ks_f_db})\n"
+        f"기관 기준 대시보드: {dashboard_url}\n"
+        f"외국인 기준 대시보드: {dashboard_url}#foreign\n"
         f"업데이트: {payload['updated_at']} KST\n"
     )
     html_body = build_email_html(payload, dashboard_url)
@@ -2575,7 +2936,7 @@ def send_gmail_report(payload: dict[str, Any]) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="코스닥·코스피 Zero-Base 전 종목 스캔 → 시총 2,000억+ · 기관 5일 연속 순매수 → 7대 섹터 TOP 10 추적 및 이메일 발송"
+        description="코스닥·코스피 Zero-Base 전 종목 스캔 → 시총 2,000억+ · 기관/외국인 5일 연속 순매수 → 7대 섹터 TOP 10 추적 및 이메일 발송"
     )
     parser.add_argument("--no-mail", action="store_true", help="이메일 발송 생략 (데이터 갱신만 수행)")
     args = parser.parse_args()
